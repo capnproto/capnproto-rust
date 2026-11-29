@@ -332,7 +332,8 @@ fn basic_rpc_calls() {
             }
         });
 
-        let mut request2 = client.baz_request();
+        // An underestimate must still allow the full params to reach the server.
+        let mut request2 = client.baz_request_with_size_hint(capnp::MessageSize::words(0));
 
         crate::test_util::init_test_message(request2.get().get_s()?);
         let promise2 = request2.send();
@@ -1453,7 +1454,7 @@ impl capnp::private::capability::ClientHook for HintRecordingHook {
 }
 
 #[test]
-fn generated_requests_hint_the_size_of_pointer_free_params() {
+fn generated_request_size_hints() {
     let hints = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let server: test_capnp::test_interface::Client =
         capnp_rpc::new_client(impls::TestInterface::new());
@@ -1461,18 +1462,21 @@ fn generated_requests_hint_the_size_of_pointer_free_params() {
         inner: server.client.hook,
         hints: hints.clone(),
     });
-    let exact = |word_count| {
-        Some(capnp::MessageSize {
-            word_count,
-            cap_count: 0,
-        })
-    };
+    let exact = |word_count| Some(capnp::MessageSize::words(word_count));
 
     let client = test_capnp::test_interface::Client::new(hook.add_ref());
     let _ = client.foo_request(); // (i :UInt32, j :Bool)
     let _ = client.bar_request(); // ()
     let _ = client.baz_request(); // (s :TestAllTypes)
     assert_eq!(hints.take(), [exact(1), exact(0), None]);
+
+    let hint = capnp::MessageSize {
+        word_count: 128,
+        cap_count: 3,
+    };
+    let _ = client.baz_request_with_size_hint(hint);
+    let _ = client.foo_request_with_size_hint(capnp::MessageSize::words(2));
+    assert_eq!(hints.take(), [Some(hint), exact(2)]);
 
     let client = test_capnp::test_extends::Client::new(hook.add_ref());
     let _ = client.corge_request(); // TestAllTypes
@@ -1483,4 +1487,7 @@ fn generated_requests_hint_the_size_of_pointer_free_params() {
     let _ = client.do_stream_i_request(); // (i :UInt32, throwError :Bool) -> stream
     let _ = client.finish_stream_request(); // ()
     assert_eq!(hints.take(), [exact(1), exact(0)]);
+
+    let _ = client.do_stream_i_request_with_size_hint(hint);
+    assert_eq!(hints.take(), [Some(hint)]);
 }

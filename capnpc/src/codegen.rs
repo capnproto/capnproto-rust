@@ -393,7 +393,7 @@ pub(crate) use fmt;
 /// gets `None`: its size depends on what the caller puts in it, and hinting just the struct
 /// would make every call with pointer content spill into a second segment.
 ///
-/// The size is written as a literal rather than read from the params type's `STRUCT_SIZE`,
+/// The word count is written as a literal rather than read from the params type's `STRUCT_SIZE`,
 /// because for generic params that would need trait bounds the client impl does not have.
 fn params_size_hint(
     ctx: &GeneratorContext,
@@ -403,7 +403,7 @@ fn params_size_hint(
         if st.get_pointer_count() == 0 {
             return Ok(fmt!(
                 ctx,
-                "::core::option::Option::Some({capnp}::MessageSize {{ word_count: {}, cap_count: 0 }})",
+                "::core::option::Option::Some({capnp}::MessageSize::words({}))",
                 st.get_data_word_count()
             ));
         }
@@ -2575,7 +2575,7 @@ fn generate_node(
                 )));
 
                 let result_id = method.get_result_struct_type();
-                if result_id != STREAM_RESULT_ID {
+                let (request_type, new_call) = if result_id != STREAM_RESULT_ID {
                     dispatch_arms.push(
                         Line(fmt!(ctx,
                                   "{ordinal} => {capnp}::capability::DispatchCallResult::new({capnp}::capability::Promise::from_future(<_T as Server{bracketed_params}>::{}(this, {capnp}::private::capability::internal_get_typed_params(params), {capnp}::private::capability::internal_get_typed_results(results))), false),",
@@ -2617,18 +2617,13 @@ fn generate_node(
                                   node_name, module_name(name)
                         )));
 
-                    client_impl_interior.push(Line(fmt!(
-                        ctx,
-                        "pub fn {}_request(&self) -> {capnp}::capability::Request<{},{}> {{",
-                        camel_to_snake_case(name),
-                        param_type,
-                        result_type
-                    )));
-
-                    client_impl_interior.push(indent(Line(format!(
-                        "self.client.new_call(_private::TYPE_ID, {ordinal}, {params_size_hint})"
-                    ))));
-                    client_impl_interior.push(line("}"));
+                    (
+                        fmt!(
+                            ctx,
+                            "{capnp}::capability::Request<{param_type},{result_type}>"
+                        ),
+                        "new_call",
+                    )
                 } else {
                     // It's a streaming method.
                     dispatch_arms.push(
@@ -2644,18 +2639,30 @@ fn generate_node(
                                   capitalize_first_letter(name), params_ty_params,
                                   node_name, module_name(name)
                         )));
-                    client_impl_interior.push(Line(fmt!(
-                        ctx,
-                        "pub fn {}_request(&self) -> {capnp}::capability::StreamingRequest<{}> {{",
-                        camel_to_snake_case(name),
-                        param_type
-                    )));
-                    client_impl_interior.push(indent(Line(format!(
-                        "self.client.new_streaming_call(_private::TYPE_ID, {ordinal}, {params_size_hint})"
-                    ))));
+                    (
+                        fmt!(ctx, "{capnp}::capability::StreamingRequest<{param_type}>"),
+                        "new_streaming_call",
+                    )
+                };
 
-                    client_impl_interior.push(line("}"));
-                }
+                let request = format!("{}_request", camel_to_snake_case(name));
+                client_impl_interior.extend([
+                    Line(format!("pub fn {request}(&self) -> {request_type} {{")),
+                    indent(Line(format!(
+                        "self.client.{new_call}(_private::TYPE_ID, {ordinal}, {params_size_hint})"
+                    ))),
+                    line("}"),
+                    line("/// Creates a request with an allocation hint for its first segment."),
+                    line("/// Use the estimated size of the params struct and its contents (as returned by"),
+                    line("/// `total_size()`), excluding RPC overhead. The message can grow beyond the hint."),
+                    Line(fmt!(ctx,
+                        "pub fn {request}_with_size_hint(&self, size_hint: {capnp}::MessageSize) -> {request_type} {{"
+                    )),
+                    indent(Line(format!(
+                        "self.client.{new_call}(_private::TYPE_ID, {ordinal}, ::core::option::Option::Some(size_hint))"
+                    ))),
+                    line("}"),
+                ]);
 
                 method.get_annotations()?;
             }

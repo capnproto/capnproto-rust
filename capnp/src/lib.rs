@@ -158,6 +158,23 @@ pub struct MessageSize {
     pub cap_count: u32,
 }
 
+impl MessageSize {
+    /// Creates a size of `word_count` eight-byte words with zero capabilities.
+    ///
+    /// ```
+    /// use capnp::MessageSize;
+    ///
+    /// const HINT: MessageSize = MessageSize::words(128);
+    /// assert_eq!((HINT.word_count, HINT.cap_count), (128, 0));
+    /// ```
+    pub const fn words(word_count: u64) -> Self {
+        Self {
+            word_count,
+            cap_count: 0,
+        }
+    }
+}
+
 impl core::ops::AddAssign for MessageSize {
     fn add_assign(&mut self, rhs: Self) {
         self.word_count += rhs.word_count;
