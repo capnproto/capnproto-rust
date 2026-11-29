@@ -28,6 +28,7 @@ use capnp::capability::Promise;
 use capnp::private::capability::{
     ClientHook, ParamsHook, PipelineHook, PipelineOp, RequestHook, ResponseHook, ResultsHook,
 };
+use capnp::traits::HasStructSize;
 
 use futures::channel::oneshot;
 use futures::{Future, FutureExt, TryFutureExt, future};
@@ -1852,24 +1853,18 @@ const DEFAULT_CALL_FIRST_SEGMENT_WORDS: u32 = 1024;
 /// Upper bound on a size hint, so that a bad hint cannot allocate a huge segment.
 pub(crate) const MAX_SIZE_HINT_WORDS: u64 = 1 << 20;
 
-/// `StructSize::total()`, computed here because it is not a `const fn` in the capnp versions
-/// that capnp-rpc supports. A pointer is one word, and both casts widen from u16.
-const fn struct_words<T: ::capnp::traits::HasStructSize>() -> u32 {
-    T::STRUCT_SIZE.data as u32 + T::STRUCT_SIZE.pointers as u32
-}
-
 /// Words for one cap table entry: a CapDescriptor, with room for a PromisedAnswer.
 const CAP_DESCRIPTOR_WORDS: u32 =
-    struct_words::<cap_descriptor::Builder>() + struct_words::<promised_answer::Builder>();
+    cap_descriptor::Builder::STRUCT_SIZE.total() + promised_answer::Builder::STRUCT_SIZE.total();
 
 /// Words for the Message and Call around the params: the root pointer, the payload, and a
 /// target with room for a promised answer and 16 words of pipeline ops.
 const CALL_ENVELOPE_WORDS: u32 = 1
-    + struct_words::<message::Builder>()
-    + struct_words::<call::Builder>()
-    + struct_words::<payload::Builder>()
-    + struct_words::<message_target::Builder>()
-    + struct_words::<promised_answer::Builder>()
+    + message::Builder::STRUCT_SIZE.total()
+    + call::Builder::STRUCT_SIZE.total()
+    + payload::Builder::STRUCT_SIZE.total()
+    + message_target::Builder::STRUCT_SIZE.total()
+    + promised_answer::Builder::STRUCT_SIZE.total()
     + 16;
 
 /// Sizes the first segment of a call message so that params matching `size_hint` fit in it,

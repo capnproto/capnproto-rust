@@ -95,9 +95,9 @@ pub struct StructSize {
 }
 
 impl StructSize {
-    pub fn total(&self) -> WordCount32 {
-        u32::from(self.data)
-            + u32::from(self.pointers) * WordCount32::try_from(WORDS_PER_POINTER).unwrap()
+    /// Total words in the data and pointer sections. Each wire pointer occupies one word.
+    pub const fn total(&self) -> WordCount32 {
+        self.data as u32 + self.pointers as u32
     }
 }
 

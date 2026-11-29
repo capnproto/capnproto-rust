@@ -21,7 +21,7 @@ features = ["std"]
 
 [dependencies]
 capnp-futures = { version = "0.28.0", path = "../capnp-futures" }
-capnp = {version = "0.28.0", path = "../capnp"}
+capnp = {version = "0.28.3", path = "../capnp"}
 
 [lints]
 workspace = true

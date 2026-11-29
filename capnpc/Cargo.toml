@@ -26,7 +26,7 @@ path = "src/capnpc-rust-bootstrap.rs"
 
 
 [dependencies.capnp]
-version = "0.28.0"
+version = "0.28.3"
 path = "../capnp"
 
 [lints]
