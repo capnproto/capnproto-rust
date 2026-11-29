@@ -81,6 +81,14 @@ use crate::traits::{FromPointerBuilder, SetterInput};
 use crate::traits::{FromPointerReader, Owned};
 
 /// Options controlling how data is read.
+///
+/// ```
+/// use capnp::message::ReaderOptions;
+///
+/// const OPTIONS: ReaderOptions = *ReaderOptions::new()
+///     .traversal_limit_in_words(Some(4096))
+///     .nesting_limit(16);
+/// ```
 #[derive(Clone, Copy, Debug)]
 pub struct ReaderOptions {
     /// Limits how many total (8-byte) words of data are allowed to be traversed. Traversal is counted
@@ -136,12 +144,12 @@ impl ReaderOptions {
         DEFAULT_READER_OPTIONS
     }
 
-    pub fn nesting_limit(&mut self, value: i32) -> &mut Self {
+    pub const fn nesting_limit(&mut self, value: i32) -> &mut Self {
         self.nesting_limit = value;
         self
     }
 
-    pub fn traversal_limit_in_words(&mut self, value: Option<usize>) -> &mut Self {
+    pub const fn traversal_limit_in_words(&mut self, value: Option<usize>) -> &mut Self {
         self.traversal_limit_in_words = value;
         self
     }
@@ -206,7 +214,7 @@ pub struct SegmentArray<'a> {
 }
 
 impl<'a> SegmentArray<'a> {
-    pub fn new(segments: &'a [&'a [u8]]) -> SegmentArray<'a> {
+    pub const fn new(segments: &'a [&'a [u8]]) -> SegmentArray<'a> {
         SegmentArray { segments }
     }
 }
@@ -691,6 +699,17 @@ where
 }
 
 /// Standard segment allocator. Allocates each segment via `alloc::alloc::alloc_zeroed()`.
+///
+/// ```
+/// use capnp::message::{AllocationStrategy, Builder, HeapAllocator};
+///
+/// const ALLOCATOR: HeapAllocator = HeapAllocator::new()
+///     .first_segment_words(128)
+///     .max_segment_words(4096)
+///     .allocation_strategy(AllocationStrategy::GrowHeuristically);
+///
+/// let message = Builder::new(ALLOCATOR);
+/// ```
 #[derive(Debug)]
 #[cfg(feature = "alloc")]
 pub struct HeapAllocator {
@@ -720,35 +739,35 @@ pub const SUGGESTED_ALLOCATION_STRATEGY: AllocationStrategy = AllocationStrategy
 #[cfg(feature = "alloc")]
 impl Default for HeapAllocator {
     fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(feature = "alloc")]
+impl HeapAllocator {
+    pub const fn new() -> Self {
         Self {
             next_size: SUGGESTED_FIRST_SEGMENT_WORDS,
             allocation_strategy: SUGGESTED_ALLOCATION_STRATEGY,
             max_segment_words: 1 << 29,
         }
     }
-}
-
-#[cfg(feature = "alloc")]
-impl HeapAllocator {
-    pub fn new() -> Self {
-        Self::default()
-    }
 
     /// Sets the size of the initial segment in words, where 1 word = 8 bytes.
-    pub fn first_segment_words(mut self, value: u32) -> Self {
+    pub const fn first_segment_words(mut self, value: u32) -> Self {
         assert!(value <= self.max_segment_words);
         self.next_size = value;
         self
     }
 
     /// Sets the allocation strategy for segments after the first one.
-    pub fn allocation_strategy(mut self, value: AllocationStrategy) -> Self {
+    pub const fn allocation_strategy(mut self, value: AllocationStrategy) -> Self {
         self.allocation_strategy = value;
         self
     }
 
     /// Sets the maximum number of words allowed in a single allocation.
-    pub fn max_segment_words(mut self, value: u32) -> Self {
+    pub const fn max_segment_words(mut self, value: u32) -> Self {
         assert!(self.next_size <= value);
         self.max_segment_words = value;
         self

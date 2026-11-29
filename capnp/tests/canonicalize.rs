@@ -50,15 +50,15 @@ fn canonical_struct_list_charges_each_word_and_nesting_level() {
 #[cfg(feature = "alloc")]
 #[test]
 fn canonicalize_succeeds_on_null_message() {
-    let segment: &[capnp::Word] = &[capnp::word(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)];
+    const WORDS: &[capnp::Word] = &[capnp::word(0, 0, 0, 0, 0, 0, 0, 0)];
+    const SEGMENTS: message::SegmentArray<'static> =
+        message::SegmentArray::new(&[capnp::Word::words_to_bytes(WORDS)]);
 
-    let segments = &[capnp::Word::words_to_bytes(segment)];
-    let segment_array = message::SegmentArray::new(segments);
-    let message = message::Reader::new(segment_array, Default::default());
+    let message = message::Reader::new(SEGMENTS, Default::default());
     assert!(message.is_canonical().unwrap());
 
     let canonical_bytes = message.canonicalize().unwrap();
-    assert_eq!(&canonical_bytes[..], segment);
+    assert_eq!(&canonical_bytes[..], WORDS);
 }
 
 #[cfg(feature = "alloc")]
