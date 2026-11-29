@@ -1,5 +1,8 @@
+## v0.28.3
+- Add `foo_request_with_size_hint()` generated methods.
+
 ## v0.28.2
-- automatically use size_hint in foo_request() methods where the params are data-only
+- Automatically use size_hint in foo_request() methods where the params are data-only.
 
 ## v0.28.1
 - Simplify generated code for capability getters.

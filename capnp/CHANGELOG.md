@@ -1,3 +1,8 @@
+## v0.28.3
+- Add `MessageSize::words()` constructor.
+- Make `StructSize.total()` const.
+- Add `const` to several methods of `ReaderOptions`, `HeapAllocator` and `Word`.
+
 ## v0.28.2
 - Move more logic into safe code.
 - Add a bounds check in PointerReader::get_root_from_arena(). Downstream code should not be
