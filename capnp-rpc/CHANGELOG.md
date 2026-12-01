@@ -1,5 +1,8 @@
+## v0.28.2
+- Avoid hanging when a peer sends sendResultsTo.yourself.
+
 ## v0.28.1
-- start actually using the size_hint for outgoing requests.
+- Start actually using the size_hint for outgoing requests.
 
 ## v0.28.0
 - By default, log background errors to stderr instead of stdout.
