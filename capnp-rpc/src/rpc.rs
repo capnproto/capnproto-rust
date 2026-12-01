@@ -532,7 +532,7 @@ impl<VatId> ConnectionState<VatId> {
         // destructors could come back and mess with the tables.
         let mut pipelines_to_release = Vec::new();
         let mut clients_to_release = Vec::new();
-        //let mut tail_calls_to_release = Vec::new();
+        let mut redirects_to_release = Vec::new();
         let mut resolve_ops_to_release = Vec::new();
 
         for q in self.questions.borrow().iter() {
@@ -546,8 +546,8 @@ impl<VatId> ConnectionState<VatId> {
         {
             let answer_slots = &mut self.answers.borrow_mut().slots;
             for ref mut answer in answer_slots.values_mut() {
-                // TODO tail call
-                pipelines_to_release.push(answer.pipeline.take())
+                redirects_to_release.push(answer.redirected_results.take());
+                pipelines_to_release.push(answer.pipeline.take());
             }
         }
 
@@ -590,7 +590,7 @@ impl<VatId> ConnectionState<VatId> {
         drop(pipelines_to_release);
         drop(clients_to_release);
         drop(resolve_ops_to_release);
-        // TODO drop tail calls
+        drop(redirects_to_release);
 
         let mut message = connection.new_outgoing_message(100); // TODO estimate size
         {
@@ -828,9 +828,57 @@ impl<VatId> ConnectionState<VatId> {
         Ok(())
     }
 
+    // Transfer ownership of the computation, so that a subsequent Finish for the
+    // forwarded call cannot cancel work still needed by the original caller.
+    fn take_redirected_results(
+        &self,
+        id: AnswerId,
+    ) -> capnp::Result<Promise<Response<VatId>, Error>> {
+        // Like C++'s sendRedirectReturn(), acknowledge the transfer even if the
+        // call is still running. Prepare the Return before taking its result.
+        let mut message = self.new_outgoing_message(10)?;
+        let mut ret = message
+            .get_body()?
+            .init_as::<message::Builder>()
+            .init_return();
+        ret.set_answer_id(id);
+        ret.set_release_param_caps(false);
+        ret.set_results_sent_elsewhere(());
+
+        let results = {
+            let mut answers = self.answers.borrow_mut();
+            let answer = answers.slots.get_mut(&id).ok_or_else(|| {
+                Error::failed(format!("Invalid answer ID {id} in takeFromOtherQuestion"))
+            })?;
+            answer.redirected_results.take().ok_or_else(|| {
+                Error::failed(format!(
+                    "Answer {id} has no unclaimed sendResultsTo.yourself result"
+                ))
+            })?
+        };
+        let _ = message.send();
+        self.answer_has_sent_return(id, Vec::new());
+        Ok(results)
+    }
+
+    fn discard_redirected_results(&self, id: AnswerId) -> capnp::Result<()> {
+        if self
+            .answers
+            .borrow()
+            .slots
+            .get(&id)
+            .is_some_and(|a| a.redirected_results.is_some())
+        {
+            drop(self.take_redirected_results(id)?);
+        }
+        Ok(())
+    }
+
     fn handle_finish(connection_state: &Rc<Self>, finish: finish::Reader) -> capnp::Result<()> {
         let mut exports_to_release = Vec::new();
         let answer_id = finish.get_question_id();
+        // A Finish can arrive before anyone claims the redirected result.
+        connection_state.discard_redirected_results(answer_id)?;
 
         let answers_slots = &mut connection_state.answers.borrow_mut().slots;
         match answers_slots.entry(answer_id) {
@@ -1042,15 +1090,6 @@ impl<VatId> ConnectionState<VatId> {
                     Some(pipeline_sender.weak_clone()),
                 );
 
-                let (redirected_results_done_promise, redirected_results_done_fulfiller) =
-                    if redirect_results {
-                        let (f, p) = oneshot::channel::<Result<Response<VatId>, Error>>();
-                        let p = p.map_err(crate::canceled_to_error).and_then(future::ready);
-                        (Some(Promise::from_future(p)), Some(f))
-                    } else {
-                        (None, None)
-                    };
-
                 {
                     let slots = &mut connection_state.answers.borrow_mut().slots;
                     let hash_map::Entry::Vacant(slot) = slots.entry(question_id) else {
@@ -1062,42 +1101,25 @@ impl<VatId> ConnectionState<VatId> {
                 let call_promise =
                     capability.call(interface_id, method_id, Box::new(params), Box::new(results));
 
-                let promise = call_promise
+                let completion = call_promise
                     .then(move |call_result| {
-                        results_inner_promise.then(move |result| {
-                            future::ready(ResultsDone::from_results_inner(
-                                result,
-                                call_result,
-                                pipeline_sender,
-                            ))
+                        results_inner_promise.map(move |result| {
+                            ResultsDone::from_results_inner(result, call_result, pipeline_sender)
                         })
                     })
-                    .then(move |v| {
-                        if let Some(f) = redirected_results_done_fulfiller {
-                            match v {
-                                Ok(r) => drop(f.send(Ok(Response::redirected(r.clone())))),
-                                Err(e) => drop(f.send(Err(e))),
-                            }
-                        }
-                        Promise::ok(())
-                    });
+                    .shared();
+                pipeline.drive(completion.clone().map(|_| Ok(())));
 
-                let fork = promise.shared();
-                pipeline.drive(fork.clone());
-
-                {
-                    let slots = &mut connection_state.answers.borrow_mut().slots;
-                    let Some(answer) = slots.get_mut(&question_id) else {
-                        unreachable!()
-                    };
-                    answer.pipeline = Some(Box::new(pipeline));
-                    if redirect_results {
-                        answer.redirected_results = redirected_results_done_promise;
-                        // More to do here?
-                    } else {
-                        answer.call_completion_promise =
-                            Some(connection_state.eagerly_evaluate(fork));
-                    }
+                let mut answers = connection_state.answers.borrow_mut();
+                let answer = answers.slots.get_mut(&question_id).unwrap();
+                answer.pipeline = Some(Box::new(pipeline));
+                if redirect_results {
+                    answer.redirected_results = Some(
+                        connection_state.eagerly_evaluate(completion.map_ok(Response::redirected)),
+                    );
+                } else {
+                    answer.call_completion_promise =
+                        Some(connection_state.eagerly_evaluate(completion.map(|_| Ok(()))));
                 }
             }
             Ok(message::Return(oret)) => {
@@ -1141,26 +1163,11 @@ impl<VatId> ConnectionState<VatId> {
                                     Self::send_unimplemented(&connection_state, message.as_ref())?;
                                 }
                                 return_::TakeFromOtherQuestion(id) => {
-                                    match connection_state.answers.borrow_mut().slots.get_mut(&id) {
-                                        Some(answer) => match answer.redirected_results.take() {
-                                            Some(res) => {
-                                                let tmp = question_ref
-                                                    .upgrade()
-                                                    .expect("dangling question ref?");
-                                                tmp.borrow_mut().fulfill(res);
-                                            }
-                                            _ => {
-                                                return Err(Error::failed("return.takeFromOtherQuestion referenced a call that \
-                                                     did not use sendResultsTo.yourself.".to_string()));
-                                            }
-                                        },
-                                        _ => {
-                                            return Err(Error::failed(
-                                            "return.takeFromOtherQuestion had invalid answer ID."
-                                                .to_string(),
-                                        ));
-                                        }
-                                    }
+                                    let recipient =
+                                        question_ref.upgrade().expect("dangling question ref?");
+                                    drop(questions);
+                                    let result = connection_state.take_redirected_results(id)?;
+                                    recipient.borrow_mut().fulfill(result);
                                 }
                                 return_::AwaitFromThirdParty(_) => {
                                     drop(questions);
@@ -1168,17 +1175,15 @@ impl<VatId> ConnectionState<VatId> {
                                 }
                             },
                             None => {
-                                if let return_::TakeFromOtherQuestion(_) = ret.which()? {
-                                    return Self::send_unimplemented(
-                                        &connection_state,
-                                        message.as_ref(),
-                                    );
-                                }
                                 // Looks like this question was canceled earlier, so `Finish`
                                 // was already sent, with `releaseResultCaps` set true so that
                                 // we don't have to release them here. We can go ahead and
                                 // delete it from the table.
                                 questions.erase(question_id);
+                                drop(questions);
+                                if let return_::TakeFromOtherQuestion(id) = ret.which()? {
+                                    connection_state.discard_redirected_results(id)?;
+                                }
                             }
                         }
                     }
@@ -2742,6 +2747,11 @@ impl ResultsDone {
                         }
                     }
                     Some(ResultsVariant::LocallyRedirected(results_done, cap_table)) => {
+                        if let Err(error) = call_status {
+                            pipeline_sender
+                                .complete(Box::new(broken::Pipeline::new(error.clone())));
+                            return Err(error);
+                        }
                         let hook = Box::new(Self::redirected(results_done, cap_table))
                             as Box<dyn ResultsDoneHook>;
                         pipeline_sender
