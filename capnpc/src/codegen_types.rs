@@ -38,17 +38,16 @@ pub enum Leaf {
 
 impl ::std::fmt::Display for Leaf {
     fn fmt(&self, fmt: &mut ::std::fmt::Formatter) -> Result<(), ::std::fmt::Error> {
-        let display_string = match *self {
-            Self::Reader(lt) => format!("Reader<{lt}>"),
-            Self::Builder(lt) => format!("Builder<{lt}>"),
-            Self::Owned => "Owned".to_string(),
-            Self::Client => "Client".to_string(),
-            Self::Server => "Server".to_string(),
-            Self::ServerDispatch => "ServerDispatch".to_string(),
-            Self::Pipeline => "Pipeline".to_string(),
-            Self::GetType => "get_type".to_string(),
-        };
-        ::std::fmt::Display::fmt(&display_string, fmt)
+        match *self {
+            Self::Reader(lt) => write!(fmt, "Reader<{lt}>"),
+            Self::Builder(lt) => write!(fmt, "Builder<{lt}>"),
+            Self::Owned => fmt.write_str("Owned"),
+            Self::Client => fmt.write_str("Client"),
+            Self::Server => fmt.write_str("Server"),
+            Self::ServerDispatch => fmt.write_str("ServerDispatch"),
+            Self::Pipeline => fmt.write_str("Pipeline"),
+            Self::GetType => fmt.write_str("get_type"),
+        }
     }
 }
 
@@ -63,18 +62,6 @@ impl Leaf {
             Self::ServerDispatch => "ServerDispatch",
             Self::GetType => "get_type",
             Self::Pipeline => "Pipeline",
-        }
-    }
-
-    fn _have_lifetime(&self) -> bool {
-        match self {
-            &Self::Reader(_) | &Self::Builder(_) => true,
-            &Self::Owned
-            | &Self::Client
-            | &Self::Server
-            | &Self::ServerDispatch
-            | &Self::GetType
-            | &Self::Pipeline => false,
         }
     }
 }
