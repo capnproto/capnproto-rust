@@ -1729,28 +1729,17 @@ fn generate_get_field_types(
             Line("}".into()),
         ])
     };
-    if !node_reader.get_is_generic() {
-        Ok(Branch(vec![
-            Line(fmt!(
-                ctx,
-                "pub(crate) fn get_field_types(index: u16) -> {capnp}::introspect::Type {{"
-            )),
-            indent(body),
-            Line("}".into()),
-        ]))
-    } else {
-        let params = node_reader.parameters_texts(ctx);
-        Ok(Branch(vec![
-            Line(fmt!(
-                ctx,
-                "pub(crate) fn get_field_types<{0}>(index: u16) -> {capnp}::introspect::Type {1} {{",
-                params.params,
-                params.where_clause
-            )),
-            indent(body),
-            Line("}".into()),
-        ]))
-    }
+    let params = node_reader.parameters_texts(ctx);
+    Ok(Branch(vec![
+        Line(fmt!(
+            ctx,
+            "pub(crate) fn get_field_types{0}(index: u16) -> {capnp}::introspect::Type {1} {{",
+            params.bracketed(),
+            params.where_clause
+        )),
+        indent(body),
+        Line("}".into()),
+    ]))
 }
 
 fn annotation_branch(
@@ -1840,28 +1829,17 @@ fn generate_get_annotation_types(
         ])
     };
 
-    if !node_reader.get_is_generic() {
-        Ok(Branch(vec![
-            Line(fmt!(
-                ctx,
-                "pub(crate) fn get_annotation_types(child_index: Option<u16>, index: u32) -> {capnp}::introspect::Type {{"
-            )),
-            indent(body),
-            Line("}".into()),
-        ]))
-    } else {
-        let params = node_reader.parameters_texts(ctx);
-        Ok(Branch(vec![
-            Line(fmt!(
-                ctx,
-                "pub(crate) fn get_annotation_types<{0}>(child_index: Option<u16>, index: u32) -> {capnp}::introspect::Type {1} {{",
-                params.params,
-                params.where_clause
-            )),
-            indent(body),
-            Line("}".into()),
-        ]))
-    }
+    let params = node_reader.parameters_texts(ctx);
+    Ok(Branch(vec![
+        Line(fmt!(
+            ctx,
+            "pub(crate) fn get_annotation_types{0}(child_index: Option<u16>, index: u32) -> {capnp}::introspect::Type {1} {{",
+            params.bracketed(),
+            params.where_clause
+        )),
+        indent(body),
+        Line("}".into()),
+    ]))
 }
 
 fn generate_members_by_discriminant(
@@ -1972,11 +1950,8 @@ fn generate_node(
             } else {
                 output.push(Line(format!("pub mod {node_name} {{")));
             }
-            let bracketed_params = if params.params.is_empty() {
-                "".to_string()
-            } else {
-                format!("<{}>", params.params)
-            };
+            let bracketed_params = params.bracketed();
+            let turbofish_params = params.turbofish();
 
             let mut preamble = Vec::new();
             let mut builder_members = Vec::new();
@@ -2171,31 +2146,26 @@ fn generate_node(
 
             let accessors = vec![
                 Branch(preamble),
-                (if !is_generic {
-                    Branch(vec![
-                        Line("#[derive(Copy, Clone)]".into()),
-                        line("pub struct Owned(());"),
-                        Line(fmt!(ctx,"impl {capnp}::introspect::Introspect for Owned {{ fn introspect() -> {capnp}::introspect::Type {{ {capnp}::introspect::TypeVariant::Struct({capnp}::introspect::RawBrandedStructSchema {{ generic: &_private::RAW_SCHEMA, field_types: _private::get_field_types, annotation_types: _private::get_annotation_types, type_id: ::core::any::TypeId::of::<Owned>() }}).into() }} }}")),
-                        Line(fmt!(ctx, "impl {capnp}::traits::Owned for Owned {{ type Reader<'a> = Reader<'a>; type Builder<'a> = Builder<'a>; }}")),
-                        Line(fmt!(ctx,"impl {capnp}::traits::OwnedStruct for Owned {{ type Reader<'a> = Reader<'a>; type Builder<'a> = Builder<'a>; }}")),
-                        Line(fmt!(ctx,"impl {capnp}::traits::Pipelined for Owned {{ type Pipeline = Pipeline; }}"))
-                    ])
-                } else {
-                    Branch(vec![
-                        Line("#[derive(Copy, Clone)]".into()),
-                        Line(format!("pub struct Owned<{}> {{", params.params)),
+                Branch(vec![
+                    Line("#[derive(Copy, Clone)]".into()),
+                    if !is_generic {
+                        line("pub struct Owned(());")
+                    } else {
+                        Branch(vec![
+                            Line(format!("pub struct Owned<{}> {{", params.params)),
                             indent(Line(params.phantom_data_type.clone())),
-                        line("}"),
-                        Line(fmt!(ctx,"impl <{0}> {capnp}::introspect::Introspect for Owned <{0}> {1} {{ fn introspect() -> {capnp}::introspect::Type {{ {capnp}::introspect::TypeVariant::Struct({capnp}::introspect::RawBrandedStructSchema {{ generic: &_private::RAW_SCHEMA, field_types: _private::get_field_types::<{0}>, annotation_types: _private::get_annotation_types::<{0}>, type_id: ::core::any::TypeId::of::<Owned<{0}>>() }}).into() }} }}",
-                            params.params, params.where_clause)),
-                        Line(fmt!(ctx,"impl <{0}> {capnp}::traits::Owned for Owned <{0}> {1} {{ type Reader<'a> = Reader<'a, {0}>; type Builder<'a> = Builder<'a, {0}>; }}",
-                            params.params, params.where_clause)),
-                        Line(fmt!(ctx,"impl <{0}> {capnp}::traits::OwnedStruct for Owned <{0}> {1} {{ type Reader<'a> = Reader<'a, {0}>; type Builder<'a> = Builder<'a, {0}>; }}",
-                            params.params, params.where_clause)),
-                        Line(fmt!(ctx,"impl <{0}> {capnp}::traits::Pipelined for Owned<{0}> {1} {{ type Pipeline = Pipeline{2}; }}",
-                            params.params, params.where_clause, bracketed_params)),
-                    ])
-                }),
+                            line("}"),
+                        ])
+                    },
+                    Line(fmt!(ctx,"impl <{0}> {capnp}::introspect::Introspect for Owned{2} {1} {{ fn introspect() -> {capnp}::introspect::Type {{ {capnp}::introspect::TypeVariant::Struct({capnp}::introspect::RawBrandedStructSchema {{ generic: &_private::RAW_SCHEMA, field_types: _private::get_field_types{3}, annotation_types: _private::get_annotation_types{3}, type_id: ::core::any::TypeId::of::<Owned{2}>() }}).into() }} }}",
+                        params.params, params.where_clause, bracketed_params, turbofish_params)),
+                    Line(fmt!(ctx,"impl <{0}> {capnp}::traits::Owned for Owned{2} {1} {{ type Reader<'a> = Reader<'a, {0}>; type Builder<'a> = Builder<'a, {0}>; }}",
+                        params.params, params.where_clause, bracketed_params)),
+                    Line(fmt!(ctx,"impl <{0}> {capnp}::traits::OwnedStruct for Owned{2} {1} {{ type Reader<'a> = Reader<'a, {0}>; type Builder<'a> = Builder<'a, {0}>; }}",
+                        params.params, params.where_clause, bracketed_params)),
+                    Line(fmt!(ctx,"impl <{0}> {capnp}::traits::Pipelined for Owned{2} {1} {{ type Pipeline = Pipeline{2}; }}",
+                        params.params, params.where_clause, bracketed_params)),
+                ]),
                 BlankLine,
                 (if !is_generic {
                     Line(fmt!(ctx,"pub struct Reader<'a> {{ reader: {capnp}::private::layout::StructReader<'a> }}"))
@@ -2525,11 +2495,7 @@ fn generate_node(
             let mut dispatch_arms = Vec::new();
             let mut private_mod_interior = Vec::new();
 
-            let bracketed_params = if params.params.is_empty() {
-                "".to_string()
-            } else {
-                format!("<{}>", params.params)
-            };
+            let bracketed_params = params.bracketed();
 
             private_mod_interior.push(Line(format!(
                 "pub(crate) const TYPE_ID: u64 = {};",
@@ -2738,29 +2704,27 @@ fn generate_node(
                     indent(line("}")),
                     line("}")]));
 
-            mod_interior.push(if !is_generic {
-                Branch(vec![
-                    Line("#[derive(Copy, Clone)]".into()),
-                    line("pub struct Owned(());"),
-                    Line(fmt!(ctx,"impl {capnp}::introspect::Introspect for Owned {{ fn introspect() -> {capnp}::introspect::Type {{ {capnp}::introspect::TypeVariant::Capability.into() }} }}")),
-                    Line(fmt!(ctx,"impl {capnp}::traits::Owned for Owned {{ type Reader<'a> = Client; type Builder<'a> = Client; }}")),
-                    Line(fmt!(ctx,"impl {capnp}::traits::Pipelined for Owned {{ type Pipeline = Client; }}"))])
-            } else {
-                Branch(vec![
-                    Line("#[derive(Copy, Clone)]".into()),
-                    Line(format!("pub struct Owned<{}> {} {{", params.params, params.where_clause)),
-                    indent(Line(params.phantom_data_type.clone())),
-                    line("}"),
-                    Line(fmt!(ctx,
-                              "impl <{0}> {capnp}::introspect::Introspect for Owned <{0}> {1} {{ fn introspect() -> {capnp}::introspect::Type {{ {capnp}::introspect::TypeVariant::Capability.into() }} }}",
-                              params.params, params.where_clause)),
-                    Line(fmt!(ctx,
-                        "impl <{0}> {capnp}::traits::Owned for Owned <{0}> {1} {{ type Reader<'a> = Client<{0}>; type Builder<'a> = Client<{0}>; }}",
-                        params.params, params.where_clause)),
-                    Line(fmt!(ctx,
-                        "impl <{0}> {capnp}::traits::Pipelined for Owned <{0}> {1} {{ type Pipeline = Client{2}; }}",
-                        params.params, params.where_clause, bracketed_params))])
-            });
+            mod_interior.push(Branch(vec![
+                Line("#[derive(Copy, Clone)]".into()),
+                if !is_generic {
+                    line("pub struct Owned(());")
+                } else {
+                    Branch(vec![
+                        Line(format!("pub struct Owned<{}> {} {{", params.params, params.where_clause)),
+                        indent(Line(params.phantom_data_type.clone())),
+                        line("}"),
+                    ])
+                },
+                Line(fmt!(ctx,
+                    "impl <{0}> {capnp}::introspect::Introspect for Owned{2} {1} {{ fn introspect() -> {capnp}::introspect::Type {{ {capnp}::introspect::TypeVariant::Capability.into() }} }}",
+                    params.params, params.where_clause, bracketed_params)),
+                Line(fmt!(ctx,
+                    "impl <{0}> {capnp}::traits::Owned for Owned{2} {1} {{ type Reader<'a> = Client{2}; type Builder<'a> = Client{2}; }}",
+                    params.params, params.where_clause, bracketed_params)),
+                Line(fmt!(ctx,
+                    "impl <{0}> {capnp}::traits::Pipelined for Owned{2} {1} {{ type Pipeline = Client{2}; }}",
+                    params.params, params.where_clause, bracketed_params)),
+            ]));
 
             mod_interior.push(Branch(vec![
                 Line(fmt!(ctx,"impl <'a,{0}> {capnp}::traits::FromPointerReader<'a> for Client<{0}> {1} {{",
@@ -2866,11 +2830,7 @@ fn generate_node(
 
             mod_interior.push(
                 Branch(vec![
-                    (if is_generic {
-                        Line(format!("impl <{}, _T: Server{}> ::core::ops::Deref for ServerDispatch<_T,{}> {} {{", params.params, bracketed_params, params.params, params.where_clause))
-                    } else {
-                        line("impl <_T: Server> ::core::ops::Deref for ServerDispatch<_T> {")
-                    }),
+                    Line(format!("impl <_T: Server{1}, {0}> ::core::ops::Deref for ServerDispatch<_T,{0}> {2} {{", params.params, bracketed_params, params.where_clause)),
                     indent(line("type Target = _T;")),
                     indent(line("fn deref(&self) -> &_T { &self.server}")),
                     line("}"),
@@ -2878,11 +2838,7 @@ fn generate_node(
 
             mod_interior.push(
                 Branch(vec![
-                    (if is_generic {
-                        Line(format!("impl <{}, _T: Server{}> ::core::clone::Clone for ServerDispatch<_T,{}> {} {{", params.params, bracketed_params, params.params, params.where_clause))
-                    } else {
-                        line("impl <_T: Server> ::core::clone::Clone for ServerDispatch<_T> {")
-                    }),
+                    Line(format!("impl <_T: Server{1}, {0}> ::core::clone::Clone for ServerDispatch<_T,{0}> {2} {{", params.params, bracketed_params, params.where_clause)),
                     indent(line(
                         format!("fn clone(&self) -> Self {{ Self {{ server: self.server.clone(), {} }} }}", params.phantom_data_value))),
                     line("}"),
@@ -2890,11 +2846,7 @@ fn generate_node(
 
             mod_interior.push(
                 Branch(vec![
-                    (if is_generic {
-                        Line(fmt!(ctx,"impl <{}, _T: Server{}> {capnp}::capability::Server for ServerDispatch<_T,{}> {} {{", params.params, bracketed_params, params.params, params.where_clause))
-                    } else {
-                        Line(fmt!(ctx,"impl <_T: Server> {capnp}::capability::Server for ServerDispatch<_T> {{"))
-                    }),
+                    Line(fmt!(ctx,"impl <_T: Server{1}, {0}> {capnp}::capability::Server for ServerDispatch<_T,{0}> {2} {{", params.params, bracketed_params, params.where_clause)),
                     indent(Line(fmt!(ctx,"fn dispatch_call(self, interface_id: u64, method_id: u16, params: {capnp}::capability::Params<{capnp}::any_pointer::Owned>, results: {capnp}::capability::Results<{capnp}::any_pointer::Owned>) -> {capnp}::capability::DispatchCallResult {{"))),
                     indent(indent(line("match interface_id {"))),
                     indent(indent(indent(line("_private::TYPE_ID => Self::dispatch_call_internal(self.server, method_id, params, results),")))),
@@ -2909,11 +2861,7 @@ fn generate_node(
 
             mod_interior.push(
                 Branch(vec![
-                    (if is_generic {
-                        Line(format!("impl <{}, _T: Server{}> ServerDispatch<_T,{}> {} {{", params.params, bracketed_params, params.params, params.where_clause))
-                    } else {
-                        line("impl <_T :Server> ServerDispatch<_T> {")
-                    }),
+                    Line(format!("impl <_T: Server{1}, {0}> ServerDispatch<_T,{0}> {2} {{", params.params, bracketed_params, params.where_clause)),
 
                     indent(Line(fmt!(ctx,"pub fn dispatch_call_internal(this: {capnp}::capability::Rc<_T>, method_id: u16, params: {capnp}::capability::Params<{capnp}::any_pointer::Owned>, results: {capnp}::capability::Results<{capnp}::any_pointer::Owned>) -> {capnp}::capability::DispatchCallResult {{"))),
                     indent(indent(line("match method_id {"))),
@@ -3076,19 +3024,19 @@ fn generate_node(
         }
 
         node::Annotation(annotation_reader) => {
-            let is_generic = node_reader.get_is_generic();
             let params = node_reader.parameters_texts(ctx);
             let last_name = ctx.get_last_name(node_id)?;
             let mut interior = vec![];
             interior.push(Line(format!("pub const ID: u64 = 0x{node_id:x};")));
 
             let ty = annotation_reader.get_type()?;
-            if !is_generic {
-                interior.push(Line(fmt!(ctx,
-                    "pub fn get_type() -> {capnp}::introspect::Type {{ <{} as {capnp}::introspect::Introspect>::introspect() }}", ty.type_string(ctx, Leaf::Owned)?)));
-            } else {
-                interior.push(Line(fmt!(ctx,"pub fn get_type<{0}>() -> {capnp}::introspect::Type {1} {{ <{2} as {capnp}::introspect::Introspect>::introspect() }}", params.params, params.where_clause, ty.type_string(ctx, Leaf::Owned)?)));
-            }
+            interior.push(Line(fmt!(
+                ctx,
+                "pub fn get_type{0}() -> {capnp}::introspect::Type {1} {{ <{2} as {capnp}::introspect::Introspect>::introspect() }}",
+                params.bracketed(),
+                params.where_clause,
+                ty.type_string(ctx, Leaf::Owned)?
+            )));
             output.push(Branch(vec![
                 Line(format!("pub mod {last_name} {{")),
                 indent(interior),

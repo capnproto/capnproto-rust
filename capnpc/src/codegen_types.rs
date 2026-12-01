@@ -88,6 +88,24 @@ pub struct TypeParameterTexts {
     pub phantom_data_type: String,
 }
 
+impl TypeParameterTexts {
+    pub(crate) fn bracketed(&self) -> String {
+        if self.params.is_empty() {
+            String::new()
+        } else {
+            format!("<{}>", self.params)
+        }
+    }
+
+    pub(crate) fn turbofish(&self) -> String {
+        if self.params.is_empty() {
+            String::new()
+        } else {
+            format!("::<{}>", self.params)
+        }
+    }
+}
+
 // this is a collection of helpers acting on a "Node" (most of them are Type definitions)
 pub trait RustNodeInfo {
     fn parameters_texts(&self, ctx: &GeneratorContext) -> TypeParameterTexts;
