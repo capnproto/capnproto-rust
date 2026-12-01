@@ -101,6 +101,7 @@ mod attach;
 mod broken;
 mod flow_control;
 mod local;
+pub mod membrane;
 mod queued;
 mod reconnect;
 mod rpc;
@@ -552,7 +553,7 @@ where
     A: ::capnp::message::Allocator,
 {
     builder: ::capnp::message::Builder<A>,
-    cap_table: Vec<Option<Box<dyn ::capnp::private::capability::ClientHook>>>,
+    cap_table: ::capnp::private::layout::CapTable,
 }
 
 impl<A> ImbuedMessageBuilder<A>
@@ -562,7 +563,7 @@ where
     pub fn new(allocator: A) -> Self {
         Self {
             builder: ::capnp::message::Builder::new(allocator),
-            cap_table: Vec::new(),
+            cap_table: ::capnp::private::layout::CapTable::new(),
         }
     }
 

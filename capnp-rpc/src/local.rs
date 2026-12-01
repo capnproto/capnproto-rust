@@ -65,13 +65,13 @@ impl ResponseHook for Response {
 
 struct Params {
     request: message::Builder<message::HeapAllocator>,
-    cap_table: Vec<Option<Box<dyn ClientHook>>>,
+    cap_table: ::capnp::private::layout::CapTable,
 }
 
 impl Params {
     fn new(
         request: message::Builder<message::HeapAllocator>,
-        cap_table: Vec<Option<Box<dyn ClientHook>>>,
+        cap_table: ::capnp::private::layout::CapTable,
     ) -> Self {
         Self { request, cap_table }
     }
@@ -87,7 +87,7 @@ impl ParamsHook for Params {
 
 struct Results {
     message: Option<message::Builder<message::HeapAllocator>>,
-    cap_table: Vec<Option<Box<dyn ClientHook>>>,
+    cap_table: ::capnp::private::layout::CapTable,
     results_done_fulfiller: Option<oneshot::Sender<Box<dyn ResultsDoneHook>>>,
     pipeline_sender: Option<crate::queued::PipelineInnerSender>,
 }
@@ -99,7 +99,7 @@ impl Results {
     ) -> Self {
         Self {
             message: Some(::capnp::message::Builder::new_default()),
-            cap_table: Vec::new(),
+            cap_table: ::capnp::private::layout::CapTable::new(),
             results_done_fulfiller: Some(fulfiller),
             pipeline_sender: Some(pipeline_sender),
         }
@@ -110,7 +110,9 @@ impl Drop for Results {
     fn drop(&mut self) {
         match (self.message.take(), self.results_done_fulfiller.take()) {
             (Some(message), Some(fulfiller)) => {
-                let cap_table = ::std::mem::take(&mut self.cap_table);
+                let cap_table = ::capnp::private::layout::CapTable::from_vec(
+                    ::std::mem::take(&mut self.cap_table).into_vec(),
+                );
                 let _ = fulfiller.send(Box::new(ResultsDone::new(message, cap_table)));
             }
             _ => {
@@ -144,7 +146,7 @@ impl ResultsHook for Results {
             capnp::message::HeapAllocator::new().first_segment_words(size.word_count as u32 + 1),
         );
         let mut root2: capnp::any_pointer::Builder = message2.init_root();
-        let mut cap_table2 = vec![];
+        let mut cap_table2 = ::capnp::private::layout::CapTable::new();
         root2.imbue_mut(&mut cap_table2);
         root2.set_as(root.into_reader())?;
         let hook = Box::new(ResultsDone::new(message2, cap_table2)) as Box<dyn ResultsDoneHook>;
@@ -173,7 +175,7 @@ impl ResultsHook for Results {
 
 struct ResultsDoneInner {
     message: ::capnp::message::Builder<::capnp::message::HeapAllocator>,
-    cap_table: Vec<Option<Box<dyn ClientHook>>>,
+    cap_table: ::capnp::private::layout::CapTable,
 }
 
 pub(crate) struct ResultsDone {
@@ -183,7 +185,7 @@ pub(crate) struct ResultsDone {
 impl ResultsDone {
     pub(crate) fn new(
         message: message::Builder<message::HeapAllocator>,
-        cap_table: Vec<Option<Box<dyn ClientHook>>>,
+        cap_table: ::capnp::private::layout::CapTable,
     ) -> Self {
         Self {
             inner: Rc::new(ResultsDoneInner { message, cap_table }),
@@ -214,7 +216,7 @@ fn params_words(size: ::capnp::MessageSize) -> u32 {
 
 pub(crate) struct Request {
     message: message::Builder<::capnp::message::HeapAllocator>,
-    cap_table: Vec<Option<Box<dyn ClientHook>>>,
+    cap_table: ::capnp::private::layout::CapTable,
     interface_id: u64,
     method_id: u16,
     client: Box<dyn ClientHook>,
@@ -236,7 +238,7 @@ impl Request {
         };
         Self {
             message: message::Builder::new(allocator),
-            cap_table: Vec::new(),
+            cap_table: ::capnp::private::layout::CapTable::new(),
             interface_id,
             method_id,
             client,
@@ -266,7 +268,10 @@ impl RequestHook for Request {
             mut pipeline,
             pipeline_sender,
         } = tmp;
-        let params = Params::new(message, cap_table);
+        let params = Params::new(
+            message,
+            ::capnp::private::layout::CapTable::from_vec(cap_table.into_vec()),
+        );
 
         let (results_done_fulfiller, results_done_promise) =
             oneshot::channel::<Box<dyn ResultsDoneHook>>();
