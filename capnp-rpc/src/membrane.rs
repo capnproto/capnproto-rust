@@ -585,7 +585,7 @@ impl MembraneRequest {
     ) -> Box<dyn RequestHook> {
         if (&*inner as &dyn Any)
             .downcast_ref::<Self>()
-            .is_some_and(|other| Rc::ptr_eq(&other.state, state) && other.reverse == !reverse)
+            .is_some_and(|other| Rc::ptr_eq(&other.state, state) && other.reverse != reverse)
         {
             let any: Box<dyn Any> = inner;
             let mut other = any.downcast::<Self>().expect("downcast verified above");
@@ -783,7 +783,7 @@ fn wrap_client_hook(
 ) -> Box<dyn ClientHook> {
     if let Some(other_client) = (&*cap as &dyn Any).downcast_ref::<MembraneClient>() {
         let other = &other_client.shared;
-        if other.policy.same_root(policy) && other.reverse == !reverse {
+        if other.policy.same_root(policy) && other.reverse != reverse {
             // Capability that passed across the membrane one way is now passing back the
             // other way. Unwrap it rather than double-wrap it.
             other.check_revoked();
