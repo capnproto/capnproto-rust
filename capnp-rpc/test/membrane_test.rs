@@ -222,12 +222,7 @@ impl TestPolicy {
 
     fn with_revoker(
         resolve_before_redirect: bool,
-    ) -> (
-        Self,
-        oneshot::Sender<Error>,
-        Rc<Cell<u32>>,
-        Rc<Cell<u32>>,
-    ) {
+    ) -> (Self, oneshot::Sender<Error>, Rc<Cell<u32>>, Rc<Cell<u32>>) {
         let (tx, rx) = oneshot::channel();
         let (mut policy, inbound, outbound) = Self::new(resolve_before_redirect);
         policy.revoke_rx = RefCell::new(Some(rx));
@@ -357,9 +352,8 @@ fn call_local_promise_inside_membrane() {
     let mut pool = LocalPool::new();
     let calls = Rc::new(Cell::new(0));
     let (tx, rx) = oneshot::channel::<test_interface::Client>();
-    let promise_cap: test_interface::Client = new_future_client(async move {
-        Ok(rx.await.unwrap())
-    });
+    let promise_cap: test_interface::Client =
+        new_future_client(async move { Ok(rx.await.unwrap()) });
 
     let (policy, inbound, _) = TestPolicy::new(false);
     let m = Membrane::new(policy);
@@ -387,9 +381,8 @@ fn call_local_resolved_promise_inside_membrane() {
     let mut pool = LocalPool::new();
     let calls = Rc::new(Cell::new(0));
     let (tx, rx) = oneshot::channel::<test_interface::Client>();
-    let promise_cap: test_interface::Client = new_future_client(async move {
-        Ok(rx.await.unwrap())
-    });
+    let promise_cap: test_interface::Client =
+        new_future_client(async move { Ok(rx.await.unwrap()) });
 
     let (policy, inbound, _) = TestPolicy::new(false);
     let m = Membrane::new(policy);
@@ -426,10 +419,7 @@ fn call_local_object_outside_membrane() {
         let mut req = wrapped_holder.call_foo_request();
         req.get().set_cap(outside);
         let resp = req.send().promise.await.unwrap();
-        assert_eq!(
-            resp.get().unwrap().get_s().unwrap(),
-            "out:outside:123:true"
-        );
+        assert_eq!(resp.get().unwrap().get_s().unwrap(), "out:outside:123:true");
         assert_eq!(calls.get(), 1);
         assert_eq!(inbound.get(), 1); // call_foo on holder
         assert_eq!(outbound.get(), 1); // foo on outside cap from inside holder
@@ -453,7 +443,12 @@ fn call_local_capability_passed_into_and_back_out() {
         hold_req.get().set_cap(outside);
         hold_req.send().promise.await.unwrap();
 
-        let resp = wrapped_holder.get_held_request().send().promise.await.unwrap();
+        let resp = wrapped_holder
+            .get_held_request()
+            .send()
+            .promise
+            .await
+            .unwrap();
         let returned = resp.get().unwrap().get_cap().unwrap();
 
         let inbound_before = inbound.get();
@@ -591,7 +586,9 @@ fn when_more_resolved_returns_same_value_concurrently() {
         let p1 = hook.when_more_resolved().unwrap();
         let p2 = hook.when_more_resolved().unwrap();
 
-        tx.send(TaggedInterface::new_client("same", calls)).ok().unwrap();
+        tx.send(TaggedInterface::new_client("same", calls))
+            .ok()
+            .unwrap();
 
         let (r1, r2) = futures::future::try_join(p1, p2).await.unwrap();
         assert_eq!(r1.get_ptr(), r2.get_ptr());
@@ -687,10 +684,7 @@ fn call_remote_object_outside_membrane() {
         let mut req = remote_holder.call_foo_request();
         req.get().set_cap(outside);
         let resp = req.send().promise.await.unwrap();
-        assert_eq!(
-            resp.get().unwrap().get_s().unwrap(),
-            "out:outside:123:true"
-        );
+        assert_eq!(resp.get().unwrap().get_s().unwrap(), "out:outside:123:true");
         assert_eq!(calls.get(), 1);
         assert_eq!(inbound.get(), 1);
         assert_eq!(outbound.get(), 1);
@@ -826,10 +820,7 @@ fn wrapper_deduplication_preserves_identity() {
 
     let w1 = m.wrap(raw.clone());
     let w2 = m.wrap(raw);
-    assert_eq!(
-        w1.as_client_hook().get_ptr(),
-        w2.as_client_hook().get_ptr()
-    );
+    assert_eq!(w1.as_client_hook().get_ptr(), w2.as_client_hook().get_ptr());
 }
 
 #[test]
@@ -978,9 +969,10 @@ fn multi_client_peer_attribution_via_membranes() {
     let spawner = pool.spawner();
 
     let opened_by = Rc::new(RefCell::new(Vec::new()));
-    let server_set = Rc::new(RefCell::new(
-        CapabilityServerSet::<NetworkService, test_interface::Client>::new(),
-    ));
+    let server_set = Rc::new(RefCell::new(CapabilityServerSet::<
+        NetworkService,
+        test_interface::Client,
+    >::new()));
     let net_cap = server_set.borrow_mut().new_client(NetworkService {
         opened_by: opened_by.clone(),
     });

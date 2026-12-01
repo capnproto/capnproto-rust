@@ -374,8 +374,8 @@ mod wire_helpers {
     use crate::private::arena::*;
     #[cfg(feature = "alloc")]
     use crate::private::capability::ClientHook;
-    use crate::private::layout::{CapTableBuilderRef, CapTableReaderRef};
     use crate::private::layout::ElementSize::*;
+    use crate::private::layout::{CapTableBuilderRef, CapTableReaderRef};
     use crate::private::layout::{
         ElementSize, ListBuilder, ListReader, PointerReader, StructBuilder, StructReader,
         StructSize, WirePointer, WirePointerKind,

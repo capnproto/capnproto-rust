@@ -230,13 +230,21 @@ impl Membrane {
     /// Wraps `inner` in this membrane. `inner` is considered "inside" the membrane, while the
     /// returned capability is intended for use "outside" the membrane.
     pub fn wrap<C: FromClientHook>(&self, inner: C) -> C {
-        C::new(wrap_client_hook(inner.into_client_hook(), &self.state, false))
+        C::new(wrap_client_hook(
+            inner.into_client_hook(),
+            &self.state,
+            false,
+        ))
     }
 
     /// Like [`wrap`](Self::wrap), but treats `outer` as "outside" the membrane and returns a
     /// capability appropriate for use "inside".
     pub fn reverse_wrap<C: FromClientHook>(&self, outer: C) -> C {
-        C::new(wrap_client_hook(outer.into_client_hook(), &self.state, true))
+        C::new(wrap_client_hook(
+            outer.into_client_hook(),
+            &self.state,
+            true,
+        ))
     }
 
     /// Copies a Cap'n Proto value from `from` ("outside" the membrane) into `to` ("inside" the
@@ -803,10 +811,7 @@ fn wrap_client_hook(
         } else {
             &policy.wrappers
         };
-        wrappers
-            .borrow()
-            .get(&cap_ptr)
-            .and_then(Weak::upgrade)
+        wrappers.borrow().get(&cap_ptr).and_then(Weak::upgrade)
     };
     if let Some(existing) = cached {
         return Box::new(MembraneClient { shared: existing });
@@ -859,7 +864,12 @@ impl ClientHook for MembraneClient {
         match redirect {
             Err(e) => Request::new(Box::new(broken::Request::new(e, size_hint))),
             Ok(Some(r)) => {
-                if self.shared.policy.policy.should_resolve_before_redirecting() {
+                if self
+                    .shared
+                    .policy
+                    .policy
+                    .should_resolve_before_redirecting()
+                {
                     if let Some(p) = self.when_more_resolved() {
                         let keep_alive = self.shared.clone();
                         let deferred: Box<dyn ClientHook> = crate::new_future_client(async move {
@@ -914,7 +924,12 @@ impl ClientHook for MembraneClient {
         match redirect {
             Err(e) => Promise::err(e),
             Ok(Some(r)) => {
-                if self.shared.policy.policy.should_resolve_before_redirecting() {
+                if self
+                    .shared
+                    .policy
+                    .policy
+                    .should_resolve_before_redirecting()
+                {
                     if let Some(p) = self.when_more_resolved() {
                         let keep_alive = self.shared.clone();
                         let deferred: Box<dyn ClientHook> = crate::new_future_client(async move {
