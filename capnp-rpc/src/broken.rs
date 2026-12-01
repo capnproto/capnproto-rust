@@ -52,7 +52,7 @@ impl PipelineHook for Pipeline {
 pub(crate) struct Request {
     error: Error,
     message: ::capnp::message::Builder<::capnp::message::HeapAllocator>,
-    cap_table: Vec<Option<Box<dyn ClientHook>>>,
+    cap_table: ::capnp::private::layout::CapTable,
 }
 
 impl Request {
@@ -60,7 +60,7 @@ impl Request {
         Self {
             error,
             message: ::capnp::message::Builder::new_default(),
-            cap_table: Vec::new(),
+            cap_table: ::capnp::private::layout::CapTable::new(),
         }
     }
 }

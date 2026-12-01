@@ -33,6 +33,7 @@ capnp::generated_code!(pub mod test_capnp);
 
 pub mod disconnector_test;
 pub mod impls;
+pub mod membrane_test;
 pub mod reconnect_test;
 #[cfg(test)]
 mod redirect_test;

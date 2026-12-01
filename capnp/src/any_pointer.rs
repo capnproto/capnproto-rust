@@ -129,6 +129,29 @@ impl<'a> crate::traits::Imbue<'a> for Reader<'a> {
     }
 }
 
+#[cfg(feature = "alloc")]
+impl<'a> Reader<'a> {
+    pub fn imbue_reader(&mut self, cap_table: &'a dyn crate::private::layout::CapTableReader) {
+        self.reader.imbue_reader(cap_table);
+    }
+
+    pub fn with_cap_table<'b>(
+        self,
+        cap_table: &'b dyn crate::private::layout::CapTableReader,
+    ) -> Reader<'b>
+    where
+        'a: 'b,
+    {
+        Reader {
+            reader: self.reader.with_cap_table(cap_table),
+        }
+    }
+
+    pub fn get_cap_table(&self) -> &'a dyn crate::private::layout::CapTableReader {
+        self.reader.get_cap_table()
+    }
+}
+
 pub struct Builder<'a> {
     builder: PointerBuilder<'a>,
 }
@@ -212,6 +235,15 @@ impl<'a> crate::traits::ImbueMut<'a> for Builder<'a> {
     }
 }
 
+#[cfg(feature = "alloc")]
+impl<'a> Builder<'a> {
+    pub fn get_cap_table_mut(
+        &mut self,
+    ) -> Option<&mut (dyn crate::private::layout::CapTableBuilder + 'static)> {
+        self.builder.get_cap_table_mut()
+    }
+}
+
 pub struct Pipeline {
     #[cfg(feature = "alloc")]
     hook: alloc::boxed::Box<dyn PipelineHook>,
@@ -263,6 +295,17 @@ impl Pipeline {
     #[cfg(feature = "alloc")]
     pub fn as_cap(&self) -> alloc::boxed::Box<dyn ClientHook> {
         self.hook.get_pipelined_cap(&self.ops)
+    }
+
+    #[cfg(feature = "alloc")]
+    pub fn map_hook(
+        self,
+        f: impl FnOnce(alloc::boxed::Box<dyn PipelineHook>) -> alloc::boxed::Box<dyn PipelineHook>,
+    ) -> Self {
+        Self {
+            hook: f(self.hook),
+            ops: self.ops,
+        }
     }
 }
 
