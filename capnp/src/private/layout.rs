@@ -1506,8 +1506,9 @@ mod wire_helpers {
                                 ErrorKind::ExistingListValueIsIncompatibleWithExpectedType,
                             ));
                         }
-                        // Adjust the pointer to point at the reference segment.
-                        ptr = ptr.add(data_size as usize * BYTES_PER_WORD);
+                        // `ptr` stays at the start of the first element, as it does on the
+                        // reader side. `ListBuilder::get_pointer_element()` skips over the
+                        // data section, using `struct_data_size`.
                     }
                     InlineComposite => {
                         unreachable!()
@@ -3908,9 +3909,14 @@ impl<'a> ListBuilder<'a> {
     #[inline]
     pub fn get_pointer_element(self, index: ElementCount32) -> PointerBuilder<'a> {
         assert!(index < self.element_count);
-        let offset =
-            usize::try_from(u64::from(index) * u64::from(self.step) / BITS_PER_BYTE as u64)
-                .unwrap();
+        // If this is a struct list being viewed as a pointer list, then the pointer
+        // we want is the first one in the struct's pointer section. This matches
+        // `ListReader::get_pointer_element()`, which matters for `into_reader()`.
+        let offset = usize::try_from(
+            u64::from(self.struct_data_size) / BITS_PER_BYTE as u64
+                + u64::from(index) * u64::from(self.step) / BITS_PER_BYTE as u64,
+        )
+        .unwrap();
         PointerBuilder {
             arena: self.arena,
             segment_id: self.segment_id,
