@@ -468,7 +468,9 @@ mod wire_helpers {
                     //# allocate an extra pointer worth of space to act as
                     //# the landing pad for a far pointer.
 
-                    let amount_plus_ref = amount + u32::try_from(POINTER_SIZE_IN_WORDS).unwrap();
+                    let amount_plus_ref = amount
+                        .checked_add(u32::try_from(POINTER_SIZE_IN_WORDS).unwrap())
+                        .expect("allocation size overflow");
                     let (segment_id, word_idx) = arena.allocate_anywhere(amount_plus_ref);
                     let (seg_start, _seg_len) = arena.get_segment_mut(segment_id);
                     let ptr = seg_start.add(word_idx as usize * BYTES_PER_WORD);
@@ -1333,6 +1335,12 @@ mod wire_helpers {
                 element_size != InlineComposite,
                 "Should have called initStructListPointer() instead"
             );
+            // Check this before allocating. Otherwise, the size computations in
+            // allocate() could overflow.
+            assert!(
+                element_count < (1 << 29),
+                "Lists are limited to 2**29 elements"
+            );
 
             let data_size = data_bits_per_element(element_size);
             let pointer_count = pointers_per_element(element_size);
@@ -1912,6 +1920,8 @@ mod wire_helpers {
         size: ByteCount32,
     ) -> SegmentAnd<data::Builder<'_>> {
         unsafe {
+            assert!(size < (1 << 29), "data size too large");
+
             //# Allocate the space.
             let (ptr, reff, segment_id) = allocate(
                 arena,
