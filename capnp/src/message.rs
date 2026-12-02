@@ -774,6 +774,18 @@ impl HeapAllocator {
     }
 }
 
+/// Returns the layout of a heap-allocated segment of `words` words. Panics if
+/// the size in bytes is too large for the target, which can happen on 32-bit
+/// platforms, where a maximally sized segment of 2^29 words is 2^32 bytes.
+#[cfg(feature = "alloc")]
+fn heap_segment_layout(words: u32) -> alloc::alloc::Layout {
+    usize::try_from(words)
+        .ok()
+        .and_then(|words| words.checked_mul(BYTES_PER_WORD))
+        .and_then(|bytes| alloc::alloc::Layout::from_size_align(bytes, 8).ok())
+        .unwrap_or_else(|| panic!("segment of {words} words is too large to allocate"))
+}
+
 #[cfg(feature = "alloc")]
 unsafe impl Allocator for HeapAllocator {
     fn allocate_segment(&mut self, minimum_size: u32) -> (core::ptr::NonNull<u8>, u32) {
@@ -782,8 +794,7 @@ unsafe impl Allocator for HeapAllocator {
             // passing a zero-sized layout to alloc_zeroed() leads to undefined behavior
             return (core::ptr::NonNull::dangling(), 0);
         }
-        let layout =
-            alloc::alloc::Layout::from_size_align(size as usize * BYTES_PER_WORD, 8).unwrap();
+        let layout = heap_segment_layout(size);
         let ptr = unsafe { alloc::alloc::alloc_zeroed(layout) };
         let Some(ptr) = core::ptr::NonNull::new(ptr) else {
             alloc::alloc::handle_alloc_error(layout);
@@ -808,11 +819,7 @@ unsafe impl Allocator for HeapAllocator {
         _words_used: u32,
     ) {
         unsafe {
-            alloc::alloc::dealloc(
-                ptr.as_ptr(),
-                alloc::alloc::Layout::from_size_align(word_size as usize * BYTES_PER_WORD, 8)
-                    .unwrap(),
-            );
+            alloc::alloc::dealloc(ptr.as_ptr(), heap_segment_layout(word_size));
         }
         self.next_size = SUGGESTED_FIRST_SEGMENT_WORDS;
     }
