@@ -176,6 +176,10 @@ where
     pub fn get(&self) -> crate::Result<Results::Reader<'_>> {
         self.hook.get()?.get_as()
     }
+
+    pub fn into_hook(self) -> alloc::boxed::Box<dyn ResponseHook> {
+        self.hook
+    }
 }
 
 /// A method call that has not been sent yet.

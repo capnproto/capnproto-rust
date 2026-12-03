@@ -799,7 +799,7 @@ impl<VatId> ConnectionState<VatId> {
             ret.set_answer_id(answer_id);
 
             let cap = connection_state.bootstrap_cap.clone();
-            let mut cap_table = Vec::new();
+            let mut cap_table = ::capnp::private::layout::CapTable::new();
             let mut payload = ret.init_results();
             {
                 let mut content = payload.reborrow().get_content();
@@ -1756,7 +1756,7 @@ where
 {
     _connection_state: Rc<ConnectionState<VatId>>,
     message: Box<dyn crate::IncomingMessage>,
-    cap_table: Vec<Option<Box<dyn ClientHook>>>,
+    cap_table: ::capnp::private::layout::CapTable,
     _question_ref: Rc<RefCell<QuestionRef<VatId>>>,
 }
 
@@ -1786,7 +1786,7 @@ impl<VatId> Response<VatId> {
             variant: Rc::new(ResponseVariant::Rpc(ResponseState {
                 _connection_state: connection_state,
                 message,
-                cap_table: cap_table_array,
+                cap_table: ::capnp::private::layout::CapTable::from_vec(cap_table_array),
                 _question_ref: question_ref,
             })),
         }
@@ -1839,7 +1839,7 @@ where
     connection_state: Rc<ConnectionState<VatId>>,
     target: Client<VatId>,
     message: Box<dyn crate::OutgoingMessage>,
-    cap_table: Vec<Option<Box<dyn ClientHook>>>,
+    cap_table: ::capnp::private::layout::CapTable,
 }
 
 fn get_call(message: &mut Box<dyn crate::OutgoingMessage>) -> ::capnp::Result<call::Builder<'_>> {
@@ -1914,7 +1914,7 @@ where
             connection_state,
             target,
             message,
-            cap_table: Vec::new(),
+            cap_table: ::capnp::private::layout::CapTable::new(),
         })
     }
 
@@ -2396,7 +2396,7 @@ impl<VatId> PipelineHook for Pipeline<VatId> {
 
 pub(crate) struct Params {
     request: Box<dyn crate::IncomingMessage>,
-    cap_table: Vec<Option<Box<dyn ClientHook>>>,
+    cap_table: ::capnp::private::layout::CapTable,
 }
 
 impl Params {
@@ -2404,7 +2404,10 @@ impl Params {
         request: Box<dyn crate::IncomingMessage>,
         cap_table: Vec<Option<Box<dyn ClientHook>>>,
     ) -> Self {
-        Self { request, cap_table }
+        Self {
+            request,
+            cap_table: ::capnp::private::layout::CapTable::from_vec(cap_table),
+        }
     }
 }
 
@@ -2424,11 +2427,11 @@ impl ParamsHook for Params {
 enum ResultsVariant {
     Rpc(
         Box<dyn crate::OutgoingMessage>,
-        Vec<Option<Box<dyn ClientHook>>>,
+        ::capnp::private::layout::CapTable,
     ),
     LocallyRedirected(
         ::capnp::message::Builder<::capnp::message::HeapAllocator>,
-        Vec<Option<Box<dyn ClientHook>>>,
+        ::capnp::private::layout::CapTable,
     ),
 }
 
@@ -2464,12 +2467,15 @@ where
                         ret.set_answer_id(answer_id);
                         ret.set_release_param_caps(false);
                     }
-                    self.variant = Some(ResultsVariant::Rpc(message, Vec::new()));
+                    self.variant = Some(ResultsVariant::Rpc(
+                        message,
+                        ::capnp::private::layout::CapTable::new(),
+                    ));
                 }
                 _ => {
                     self.variant = Some(ResultsVariant::LocallyRedirected(
                         ::capnp::message::Builder::new_default(),
-                        Vec::new(),
+                        ::capnp::private::layout::CapTable::new(),
                     ));
                 }
             }
@@ -2561,7 +2567,7 @@ impl<VatId> ResultsHook for Results<VatId> {
             capnp::message::HeapAllocator::new().first_segment_words(size.word_count as u32 + 1),
         );
         let mut root2: capnp::any_pointer::Builder = message2.init_root();
-        let mut cap_table2 = vec![];
+        let mut cap_table2 = ::capnp::private::layout::CapTable::new();
         root2.imbue_mut(&mut cap_table2);
         root2.set_as(root.into_reader())?;
         let hook =
@@ -2626,11 +2632,11 @@ impl<VatId> ResultsHook for Results<VatId> {
 enum ResultsDoneVariant {
     Rpc(
         Rc<::capnp::message::Builder<::capnp::message::HeapAllocator>>,
-        Vec<Option<Box<dyn ClientHook>>>,
+        ::capnp::private::layout::CapTable,
     ),
     LocallyRedirected(
         ::capnp::message::Builder<::capnp::message::HeapAllocator>,
-        Vec<Option<Box<dyn ClientHook>>>,
+        ::capnp::private::layout::CapTable,
     ),
 }
 
@@ -2765,19 +2771,25 @@ impl ResultsDone {
 
     fn rpc(
         message: Rc<::capnp::message::Builder<::capnp::message::HeapAllocator>>,
-        cap_table: Vec<Option<Box<dyn ClientHook>>>,
+        cap_table: ::capnp::private::layout::CapTable,
     ) -> Self {
         Self {
-            inner: Rc::new(ResultsDoneVariant::Rpc(message, cap_table)),
+            inner: Rc::new(ResultsDoneVariant::Rpc(
+                message,
+                ::capnp::private::layout::CapTable::from_vec(cap_table.into_vec()),
+            )),
         }
     }
 
     fn redirected(
         message: ::capnp::message::Builder<::capnp::message::HeapAllocator>,
-        cap_table: Vec<Option<Box<dyn ClientHook>>>,
+        cap_table: ::capnp::private::layout::CapTable,
     ) -> Self {
         Self {
-            inner: Rc::new(ResultsDoneVariant::LocallyRedirected(message, cap_table)),
+            inner: Rc::new(ResultsDoneVariant::LocallyRedirected(
+                message,
+                ::capnp::private::layout::CapTable::from_vec(cap_table.into_vec()),
+            )),
         }
     }
 }
