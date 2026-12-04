@@ -1,3 +1,6 @@
+## v0.28.4
+- Add more bounds checking to avoid overflow on huge allocations.
+
 ## v0.28.3
 - Add `MessageSize::words()` constructor.
 - Make `StructSize.total()` const.
