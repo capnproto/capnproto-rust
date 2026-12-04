@@ -897,6 +897,219 @@ fn embargo_success() {
     });
 }
 
+#[test]
+fn embargo_reflected() {
+    let mut pool = futures::executor::LocalPool::new();
+    let mut spawner = pool.spawner();
+
+    let (client_writer, server_reader) = async_byte_channel::channel();
+    let (server_writer, client_reader) = async_byte_channel::channel();
+
+    let local_client: test_capnp::test_more_stuff::Client =
+        capnp_rpc::new_client(impls::TestMoreStuff::new());
+    let client_network = Box::new(twoparty::VatNetwork::new(
+        client_reader,
+        client_writer,
+        rpc_twoparty_capnp::Side::Client,
+        Default::default(),
+    ));
+    let mut client_rpc = RpcSystem::new(client_network, Some(local_client.clone().client));
+    let remote_server: test_capnp::test_more_stuff::Client =
+        client_rpc.bootstrap(rpc_twoparty_capnp::Side::Server);
+
+    let local_server: test_capnp::test_more_stuff::Client =
+        capnp_rpc::new_client(impls::TestMoreStuff::new());
+    let server_network = Box::new(twoparty::VatNetwork::new(
+        server_reader,
+        server_writer,
+        rpc_twoparty_capnp::Side::Server,
+        Default::default(),
+    ));
+    let mut server_rpc = RpcSystem::new(server_network, Some(local_server.clone().client));
+    let remote_client: test_capnp::test_more_stuff::Client =
+        server_rpc.bootstrap(rpc_twoparty_capnp::Side::Client);
+
+    spawn(&mut spawner, client_rpc);
+    spawn(&mut spawner, server_rpc);
+
+    // Helper: create a fresh TestCallOrder hosted on Server and import it onto Client.
+    let import_dest_on_client =
+        |remote_client: test_capnp::test_more_stuff::Client,
+         local_client: test_capnp::test_more_stuff::Client| async move {
+            let dest: test_capnp::test_call_order::Client =
+                capnp_rpc::new_client(impls::TestCallOrder::new());
+            let mut hold = remote_client.hold_request();
+            hold.get().set_cap(dest.cast_to());
+            hold.send().promise.await.unwrap();
+            local_client
+                .get_held_request()
+                .send()
+                .promise
+                .await
+                .unwrap()
+                .get()
+                .unwrap()
+                .get_cap()
+                .unwrap()
+                .cast_to::<test_capnp::test_call_order::Client>()
+        };
+
+    pool.run_until(async move {
+        // 1. Return containing a reflected receiverHosted descriptor.
+        {
+            let dest = import_dest_on_client(remote_client.clone(), local_client.clone()).await;
+
+            let (fulfill_e, promise_e) = oneshot::channel();
+            let cap_e: test_capnp::test_call_order::Client =
+                capnp_rpc::new_future_client(promise_e.map_err(canceled_to_error));
+
+            let mut echo_req = remote_server.echo_request();
+            echo_req.get().set_cap(cap_e);
+            let echo = echo_req.send();
+            let pipeline = echo.pipeline.get_cap();
+
+            let call0 = get_call_sequence(&pipeline, 0);
+            let call1 = get_call_sequence(&pipeline, 1);
+            assert!(fulfill_e.send(dest).is_ok());
+
+            let _resolved = echo.promise.await.unwrap();
+            let call2 = get_call_sequence(&pipeline, 2);
+            let call3 = get_call_sequence(&pipeline, 3);
+
+            let responses = futures::future::try_join_all(vec![
+                call0.promise,
+                call1.promise,
+                call2.promise,
+                call3.promise,
+            ])
+            .await
+            .unwrap();
+            for (expected, r) in responses.into_iter().enumerate() {
+                assert_eq!(r.get().unwrap().get_n() as usize, expected);
+            }
+        }
+
+        // 2. Resolve containing a reflected receiverHosted descriptor.
+        {
+            let dest = import_dest_on_client(remote_client.clone(), local_client.clone()).await;
+
+            // Export `cap_e` from Client to Server -> `e_on_server`.
+            let (fulfill_e, promise_e) = oneshot::channel();
+            let cap_e: test_capnp::test_call_order::Client =
+                capnp_rpc::new_future_client(promise_e.map_err(canceled_to_error));
+            let mut hold_e = remote_server.hold_request();
+            hold_e.get().set_cap(cap_e.cast_to());
+            hold_e.send().promise.await.unwrap();
+            let e_on_server: test_capnp::test_call_order::Client = local_server
+                .get_held_request()
+                .send()
+                .promise
+                .await
+                .unwrap()
+                .get()
+                .unwrap()
+                .get_cap()
+                .unwrap()
+                .cast_to();
+
+            // Export `cap_p` from Server to Client -> `p_on_client`.
+            let (fulfill_p, promise_p) = oneshot::channel();
+            let cap_p: test_capnp::test_call_order::Client =
+                capnp_rpc::new_future_client(promise_p.map_err(canceled_to_error));
+            let mut hold_p = remote_client.hold_request();
+            hold_p.get().set_cap(cap_p.cast_to());
+            hold_p.send().promise.await.unwrap();
+            let p_on_client: test_capnp::test_call_order::Client = local_client
+                .get_held_request()
+                .send()
+                .promise
+                .await
+                .unwrap()
+                .get()
+                .unwrap()
+                .get_cap()
+                .unwrap()
+                .cast_to();
+
+            let call0 = get_call_sequence(&p_on_client, 0);
+            let call1 = get_call_sequence(&p_on_client, 1);
+            assert!(fulfill_e.send(dest).is_ok());
+            assert!(fulfill_p.send(e_on_server).is_ok());
+
+            p_on_client.client.when_resolved().await.unwrap();
+            let call2 = get_call_sequence(&p_on_client, 2);
+            let call3 = get_call_sequence(&p_on_client, 3);
+
+            let responses = futures::future::try_join_all(vec![
+                call0.promise,
+                call1.promise,
+                call2.promise,
+                call3.promise,
+            ])
+            .await
+            .unwrap();
+            for (expected, r) in responses.into_iter().enumerate() {
+                assert_eq!(r.get().unwrap().get_n() as usize, expected);
+            }
+        }
+
+        // 3. Resolve containing a reflected receiverAnswer descriptor.
+        {
+            let dest = import_dest_on_client(remote_client.clone(), local_client.clone()).await;
+
+            // Export `cap_p` from Server to Client -> `p_on_client`.
+            let (fulfill_p, promise_p) = oneshot::channel();
+            let cap_p: test_capnp::test_call_order::Client =
+                capnp_rpc::new_future_client(promise_p.map_err(canceled_to_error));
+            let mut hold_p = remote_client.hold_request();
+            hold_p.get().set_cap(cap_p.cast_to());
+            hold_p.send().promise.await.unwrap();
+            let p_on_client: test_capnp::test_call_order::Client = local_client
+                .get_held_request()
+                .send()
+                .promise
+                .await
+                .unwrap()
+                .get()
+                .unwrap()
+                .get_cap()
+                .unwrap()
+                .cast_to();
+
+            // Hold `dest` in `local_client` so `remote_client.get_held()` returns `dest`.
+            let mut hold_dest = local_client.hold_request();
+            hold_dest.get().set_cap(dest.cast_to());
+            hold_dest.send().promise.await.unwrap();
+
+            let call0 = get_call_sequence(&p_on_client, 0);
+            let call1 = get_call_sequence(&p_on_client, 1);
+            let answer_from_client = remote_client.get_held_request().send();
+            assert!(
+                fulfill_p
+                    .send(answer_from_client.pipeline.get_cap().cast_to())
+                    .is_ok()
+            );
+
+            p_on_client.client.when_resolved().await.unwrap();
+            let call2 = get_call_sequence(&p_on_client, 2);
+            let call3 = get_call_sequence(&p_on_client, 3);
+
+            let responses = futures::future::try_join_all(vec![
+                call0.promise,
+                call1.promise,
+                call2.promise,
+                call3.promise,
+            ])
+            .await
+            .unwrap();
+            for (expected, r) in responses.into_iter().enumerate() {
+                assert_eq!(r.get().unwrap().get_n() as usize, expected);
+            }
+            answer_from_client.promise.await.unwrap();
+        }
+    });
+}
+
 async fn expect_promise_throws<T>(promise: Promise<T, Error>) -> Result<(), Error> {
     let r = promise.await;
     match r {
