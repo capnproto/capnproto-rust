@@ -1,3 +1,6 @@
+## v0.28.3
+- Avoid the Tribble 4-way race condition.
+
 ## v0.28.2
 - Avoid hanging when a peer sends sendResultsTo.yourself.
 
