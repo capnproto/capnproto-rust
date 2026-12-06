@@ -29,7 +29,7 @@ pub trait ResponseHook {
     fn get(&self) -> crate::Result<any_pointer::Reader<'_>>;
 }
 
-pub trait RequestHook {
+pub trait RequestHook: core::any::Any {
     fn get(&mut self) -> any_pointer::Builder<'_>;
     fn get_brand(&self) -> usize;
     fn send(self: alloc::boxed::Box<Self>) -> RemotePromise<any_pointer::Owned>;
@@ -43,7 +43,7 @@ pub trait RequestHook {
     )>;
 }
 
-pub trait ClientHook {
+pub trait ClientHook: core::any::Any {
     fn add_ref(&self) -> alloc::boxed::Box<dyn ClientHook>;
     fn new_call(
         &self,
