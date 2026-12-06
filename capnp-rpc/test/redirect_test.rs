@@ -85,6 +85,51 @@ impl Peer {
         });
     }
 
+    fn call_foo(&mut self, id: u32, i: u32) {
+        self.send(|msg| {
+            let mut call = msg.init_call();
+            call.set_question_id(id);
+            call.set_interface_id(<test_interface::Client as HasTypeId>::TYPE_ID);
+            call.set_method_id(0); // foo
+            call.reborrow()
+                .init_target()
+                .init_promised_answer()
+                .set_question_id(10);
+            let mut params = call
+                .init_params()
+                .get_content()
+                .init_as::<test_interface::foo_params::Builder>();
+            params.set_i(i);
+            params.set_j(true);
+        });
+    }
+
+    // The answer ID and kind of each Return received.
+    fn returns(&mut self) -> Vec<(u32, &'static str)> {
+        let mut returns = Vec::new();
+        for msg in &self.received() {
+            if let message::Return(ret) = msg
+                .get_body()
+                .unwrap()
+                .get_as::<message::Reader>()
+                .unwrap()
+                .which()
+                .unwrap()
+            {
+                let ret = ret.unwrap();
+                let kind = match ret.which().unwrap() {
+                    return_::Results(_) => "results",
+                    return_::Exception(_) => "exception",
+                    return_::Canceled(()) => "canceled",
+                    return_::ResultsSentElsewhere(()) => "resultsSentElsewhere",
+                    _ => "other",
+                };
+                returns.push((ret.get_answer_id(), kind));
+            }
+        }
+        returns
+    }
+
     fn finish(&mut self, id: u32) {
         self.send(|msg| msg.init_finish().set_question_id(id));
     }
@@ -550,4 +595,127 @@ fn finish_preserves_pending_loopback() {
         }
     }
     assert_eq!(received, ["call", "loopback"]);
+}
+
+#[test]
+fn canceled_call_sends_return_and_frees_its_answer_id() {
+    // Calls on a capability that never resolves stay queued until canceled.
+    let (_never, gate) = futures::channel::oneshot::channel::<()>();
+    let server: test_interface::Client = capnp_rpc::new_future_client(async move {
+        gate.await.map_err(crate::canceled_to_error)?;
+        Ok(capnp_rpc::new_client(crate::impls::TestInterface::new()))
+    });
+    let (mut peer, rpc) = Peer::new(server.client);
+    crate::spawn(&mut peer.pool.spawner(), rpc);
+    peer.send(|msg| msg.init_bootstrap().set_question_id(10));
+    peer.received();
+
+    // The caller may reuse a question ID only after it has seen a Return, and
+    // the answer table must accept the ID again afterwards.
+    for _ in 0..2 {
+        peer.send(|msg| {
+            let mut call = msg.init_call();
+            call.set_question_id(11);
+            call.set_interface_id(<test_interface::Client as HasTypeId>::TYPE_ID);
+            call.set_method_id(0); // foo
+            call.init_target()
+                .init_promised_answer()
+                .set_question_id(10);
+        });
+        assert!(peer.received().is_empty());
+        peer.finish(11);
+        let messages = peer.received();
+        assert_eq!(messages.len(), 1);
+        let message::Return(ret) = messages[0]
+            .get_body()
+            .unwrap()
+            .get_as::<message::Reader>()
+            .unwrap()
+            .which()
+            .unwrap()
+        else {
+            panic!("expected a Return for the canceled call");
+        };
+        let ret = ret.unwrap();
+        assert_eq!(ret.get_answer_id(), 11);
+        assert!(!ret.get_release_param_caps());
+        assert!(matches!(ret.which().unwrap(), return_::Canceled(())));
+    }
+}
+
+#[test]
+fn call_outliving_finish_sends_one_return_and_frees_its_answer_id() {
+    // foo() fails unless i is 123. A call that fails after its Finish reports the
+    // exception. One that succeeds reports that it was canceled.
+    for (i, expected) in [(0, "exception"), (123, "canceled")] {
+        let (release, gate) = futures::channel::oneshot::channel::<()>();
+        let server: test_interface::Client = capnp_rpc::new_future_client(async move {
+            gate.await.map_err(crate::canceled_to_error)?;
+            Ok(capnp_rpc::new_client(crate::impls::TestInterface::new()))
+        });
+        let (mut peer, rpc) = Peer::new(server.client);
+        crate::spawn(&mut peer.pool.spawner(), rpc);
+        peer.send(|msg| msg.init_bootstrap().set_question_id(10));
+        peer.received();
+
+        // A pipelined call keeps the first call alive past its Finish.
+        peer.call_foo(11, i);
+        peer.pipelined_sequence(11, 12);
+        peer.finish(11);
+        assert_eq!(peer.returns(), []);
+
+        release.send(()).unwrap();
+        let mut returns = peer.returns();
+        returns.sort();
+        assert_eq!(returns, [(11, expected), (12, "exception")]);
+
+        // The answer table accepts the ID again.
+        peer.call_foo(11, 123);
+        assert_eq!(peer.returns(), [(11, "results")]);
+    }
+}
+
+#[test]
+fn redirected_call_acknowledges_once_when_it_completes_first() {
+    let server: test_interface::Client = capnp_rpc::new_client(crate::impls::TestInterface::new());
+    let (mut peer, mut rpc) = Peer::new(server.client);
+    let remote: test_interface::Client = rpc.bootstrap(Side::Server);
+    crate::spawn(&mut peer.pool.spawner(), rpc);
+    peer.send(|msg| msg.init_bootstrap().set_question_id(10));
+    peer.received();
+
+    for _ in 0..2 {
+        // The call completes before anyone claims its result.
+        peer.forward(11, 123);
+        assert_eq!(peer.returns(), [(11, "resultsSentElsewhere")]);
+
+        let response = remote.foo_request().send().promise;
+        let original = peer
+            .received()
+            .iter()
+            .find_map(|msg| {
+                match msg
+                    .get_body()
+                    .unwrap()
+                    .get_as::<message::Reader>()
+                    .unwrap()
+                    .which()
+                    .unwrap()
+                {
+                    message::Call(call) => Some(call.unwrap().get_question_id()),
+                    _ => None,
+                }
+            })
+            .expect("outgoing call");
+        peer.send(|msg| {
+            let mut ret = msg.init_return();
+            ret.set_answer_id(original);
+            ret.set_take_from_other_question(11);
+        });
+        peer.finish(11);
+        assert_eq!(peer.returns(), []);
+
+        let result = response.now_or_never().expect("redirected call stalled");
+        assert_eq!(result.unwrap().get().unwrap().get_x().unwrap(), "foo");
+    }
 }

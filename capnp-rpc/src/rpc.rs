@@ -247,8 +247,6 @@ struct Answer<VatId>
 where
     VatId: 'static,
 {
-    return_has_been_sent: bool,
-
     // Send pipelined calls here.  Becomes null as soon as a `Finish` is received.
     pipeline: Option<Box<dyn PipelineHook>>,
 
@@ -256,7 +254,11 @@ where
     // result, to be picked up by a subsequent `Return`.
     redirected_results: Option<Promise<Response<VatId>, Error>>,
 
-    received_finish: Rc<Cell<bool>>,
+    // The call's context, until the call has sent its `Return`. While this is set, the context
+    // is responsible for cleaning up the answer table, and a `Finish` only informs it. Once it
+    // is null, a `Finish` removes the entry.
+    call_context: Option<Weak<CallContext<VatId>>>,
+
     call_completion_promise: Option<Promise<(), Error>>,
 
     // List of exports that were sent in the results.  If the finish has `releaseResultCaps` these
@@ -267,10 +269,9 @@ where
 impl<VatId> Answer<VatId> {
     fn new() -> Self {
         Self {
-            return_has_been_sent: false,
             pipeline: None,
             redirected_results: None,
-            received_finish: Rc::new(Cell::new(false)),
+            call_context: None,
             call_completion_promise: None,
             result_exports: Vec::new(),
         }
@@ -827,7 +828,6 @@ impl<VatId> ConnectionState<VatId> {
             return Err(Error::failed("questionId is already in use".to_string()));
         };
         let mut answer = Answer::new();
-        answer.return_has_been_sent = true;
         answer.result_exports = result_exports;
         answer.pipeline = Some(Box::new(SingleCapPipeline::new(bootstrap_cap.unwrap())));
         slot.insert(answer);
@@ -842,30 +842,26 @@ impl<VatId> ConnectionState<VatId> {
         &self,
         id: AnswerId,
     ) -> capnp::Result<Promise<Response<VatId>, Error>> {
-        // Like C++'s sendRedirectReturn(), acknowledge the transfer even if the
-        // call is still running. Prepare the Return before taking its result.
-        let mut message = self.new_outgoing_message(10)?;
-        let mut ret = message
-            .get_body()?
-            .init_as::<message::Builder>()
-            .init_return();
-        ret.set_answer_id(id);
-        ret.set_release_param_caps(false);
-        ret.set_results_sent_elsewhere(());
-
-        let results = {
+        let (results, context) = {
             let mut answers = self.answers.borrow_mut();
             let answer = answers.slots.get_mut(&id).ok_or_else(|| {
                 Error::failed(format!("Invalid answer ID {id} in takeFromOtherQuestion"))
             })?;
-            answer.redirected_results.take().ok_or_else(|| {
+            let results = answer.redirected_results.take().ok_or_else(|| {
                 Error::failed(format!(
                     "Answer {id} has no unclaimed sendResultsTo.yourself result"
                 ))
-            })?
+            })?;
+            (
+                results,
+                answer.call_context.as_ref().and_then(Weak::upgrade),
+            )
         };
-        let _ = message.send();
-        self.answer_has_sent_return(id, Vec::new());
+        // Acknowledge the transfer even if the call is still running. If the call has already
+        // completed, its context sent this `Return` when it was dropped.
+        if let Some(context) = context {
+            context.send_redirect_return();
+        }
         Ok(results)
     }
 
@@ -883,36 +879,56 @@ impl<VatId> ConnectionState<VatId> {
     }
 
     fn handle_finish(connection_state: &Rc<Self>, finish: finish::Reader) -> capnp::Result<()> {
-        let mut exports_to_release = Vec::new();
         let answer_id = finish.get_question_id();
-        // A Finish can arrive before anyone claims the redirected result.
-        connection_state.discard_redirected_results(answer_id)?;
+        let mut exports_to_release = Vec::new();
 
-        let answers_slots = &mut connection_state.answers.borrow_mut().slots;
-        match answers_slots.entry(answer_id) {
-            hash_map::Entry::Vacant(_) => {
+        // Delay release of these things until the answer table is no longer borrowed, because
+        // their destructors can modify the table.
+        let mut answer_to_release = None;
+        let mut context_to_release = None;
+        let pipeline_to_release;
+        let redirect_to_release;
+        let promise_to_release;
+
+        {
+            let answers_slots = &mut connection_state.answers.borrow_mut().slots;
+            let hash_map::Entry::Occupied(mut entry) = answers_slots.entry(answer_id) else {
                 // The `Finish` message targets a question ID that isn't present in our answer table.
                 // Probably, we sent a `Return` with `noFinishNeeded = true`, but the other side didn't
                 // recognize this hint and sent a `Finish` anyway, or the `Finish` was already in-flight at
                 // the time we sent the `Return`. We can silently ignore this.
+                return Ok(());
+            };
+            let answer = entry.get_mut();
+
+            if finish.get_release_result_caps() {
+                exports_to_release = ::std::mem::take(&mut answer.result_exports);
             }
-            hash_map::Entry::Occupied(mut entry) => {
-                let answer = entry.get_mut();
-                answer.received_finish.set(true);
 
-                if finish.get_release_result_caps() {
-                    exports_to_release = ::std::mem::take(&mut answer.result_exports);
+            // If the pipeline has not been cloned, releasing these cancels the call.
+            pipeline_to_release = answer.pipeline.take();
+            redirect_to_release = answer.redirected_results.take();
+            promise_to_release = answer.call_completion_promise.take();
+
+            match answer.call_context.as_ref().and_then(Weak::upgrade) {
+                Some(context) => {
+                    // The call has not sent its `Return` yet. Inform the call context that it
+                    // is now its job to clean up the answer table.
+                    context.finish();
+                    context_to_release = Some(context);
                 }
-
-                // If the pipeline has not been cloned, the following two lines cancel the call.
-                answer.pipeline.take();
-                answer.call_completion_promise.take();
-
-                if answer.return_has_been_sent {
-                    entry.remove();
+                None => {
+                    // The call context is already gone so we can tear down the Answer here.
+                    answer_to_release = Some(entry.remove());
                 }
             }
         }
+
+        drop(pipeline_to_release);
+        drop(redirect_to_release);
+        drop(promise_to_release);
+        drop(context_to_release);
+        drop(answer_to_release);
 
         connection_state.release_exports(&exports_to_release)?;
         Ok(())
@@ -1084,28 +1100,27 @@ impl<VatId> ConnectionState<VatId> {
 
                 let params = Params::new(message, cap_table_array);
 
-                let answer = Answer::new();
+                let context = CallContext::new(&connection_state, question_id, redirect_results);
+                let mut answer = Answer::new();
+                answer.call_context = Some(Rc::downgrade(&context));
+
+                // We checked above that the ID is not in use. Insert the answer before anything
+                // can drop `context`, which will look for its entry in the table.
+                connection_state
+                    .answers
+                    .borrow_mut()
+                    .slots
+                    .insert(question_id, answer);
 
                 let (results_inner_fulfiller, results_inner_promise) = oneshot::channel();
                 let results_inner_promise = results_inner_promise.map_err(crate::canceled_to_error);
 
                 let (pipeline_sender, mut pipeline) = queued::Pipeline::new();
                 let results = Results::new(
-                    &connection_state,
-                    question_id,
-                    redirect_results,
+                    context,
                     results_inner_fulfiller,
-                    answer.received_finish.clone(),
                     Some(pipeline_sender.weak_clone()),
                 );
-
-                {
-                    let slots = &mut connection_state.answers.borrow_mut().slots;
-                    let hash_map::Entry::Vacant(slot) = slots.entry(question_id) else {
-                        return Err(Error::failed("questionId is already in use".to_string()));
-                    };
-                    slot.insert(answer);
-                }
 
                 let call_promise =
                     capability.call(interface_id, method_id, Box::new(params), Box::new(results));
@@ -1225,20 +1240,6 @@ impl<VatId> ConnectionState<VatId> {
             }
         }
         Ok(())
-    }
-
-    fn answer_has_sent_return(&self, id: AnswerId, result_exports: Vec<ExportId>) {
-        let answers_slots = &mut self.answers.borrow_mut().slots;
-        let hash_map::Entry::Occupied(mut entry) = answers_slots.entry(id) else {
-            unreachable!()
-        };
-        let a = entry.get_mut();
-        a.return_has_been_sent = true;
-        if a.received_finish.get() {
-            entry.remove();
-        } else {
-            a.result_exports = result_exports;
-        }
     }
 
     fn release_export(&self, id: ExportId, refcount: u32) -> ::capnp::Result<()> {
@@ -2460,15 +2461,160 @@ enum ResultsVariant {
     ),
 }
 
-struct ResultsInner<VatId>
+/// Decides which `Return` a call sends and who removes the call from the answer table.
+/// This is the `Return`/`Finish` state machine of `RpcCallContext` in capnproto-c++.
+struct CallContext<VatId>
 where
     VatId: 'static,
 {
     connection_state: Rc<ConnectionState<VatId>>,
-    variant: Option<ResultsVariant>,
-    redirect_results: bool,
     answer_id: AnswerId,
-    finish_received: Rc<Cell<bool>>,
+    redirect_results: bool,
+
+    /// True once some path has taken responsibility for the `Return`.
+    response_sent: Cell<bool>,
+
+    /// True if a `Finish` message has been received OR we sent a `Return` with `noFinishNeeded`.
+    /// In either case, it is our responsibility to clean up the answer table.
+    received_finish: Cell<bool>,
+}
+
+impl<VatId> CallContext<VatId>
+where
+    VatId: 'static,
+{
+    fn new(
+        connection_state: &Rc<ConnectionState<VatId>>,
+        answer_id: AnswerId,
+        redirect_results: bool,
+    ) -> Rc<Self> {
+        Rc::new(Self {
+            connection_state: connection_state.clone(),
+            answer_id,
+            redirect_results,
+            response_sent: Cell::new(false),
+            received_finish: Cell::new(false),
+        })
+    }
+
+    /// Called when a `Finish` message is received while this object still exists.
+    fn finish(&self) {
+        self.received_finish.set(true);
+    }
+
+    /// Whoever calls this first (and receives true) MUST call `cleanup_answer_table()`.
+    /// If nobody else does, the destructor will.
+    fn is_first_responder(&self) -> bool {
+        !self.response_sent.replace(true)
+    }
+
+    /// Sends a `Return` whose body is written by `fill`. Sends nothing if the connection
+    /// is broken.
+    fn send_return(&self, first_segment_words: u32, fill: impl FnOnce(return_::Builder)) {
+        let Ok(mut message) = self
+            .connection_state
+            .new_outgoing_message(first_segment_words)
+        else {
+            return;
+        };
+        let Ok(body) = message.get_body() else {
+            return;
+        };
+        let mut ret = body.init_as::<message::Builder>().init_return();
+        ret.set_answer_id(self.answer_id);
+        ret.set_release_param_caps(false);
+        fill(ret);
+        let _ = message.send();
+    }
+
+    fn send_error_return(&self, error: &Error) {
+        if self.is_first_responder() {
+            self.error_return(error);
+        }
+    }
+
+    /// Sends an exception `Return` on behalf of a caller that is already the first responder.
+    fn error_return(&self, error: &Error) {
+        {
+            // Note that even though the response contains no capabilities, we don't want to set
+            // `noFinishNeeded` here because if any pipelined calls were made, we want them to
+            // fail with the correct exception.
+            self.send_return(50, |ret| from_error(error, ret.init_exception())); // XXX size hint
+
+            // Do not allow releasing the pipeline because we want pipelined calls to propagate
+            // the exception.
+            self.cleanup_answer_table(Vec::new(), false);
+        }
+    }
+
+    fn send_redirect_return(&self) {
+        if self.is_first_responder() {
+            self.send_return(10, |mut ret| ret.set_results_sent_elsewhere(()));
+            self.cleanup_answer_table(Vec::new(), false);
+        }
+    }
+
+    /// Removes the reference to this context from the answer table, or the whole entry if
+    /// that has become our job.
+    fn cleanup_answer_table(&self, result_exports: Vec<ExportId>, should_free_pipeline: bool) {
+        // Delay release of these things until the answer table is no longer borrowed, because
+        // their destructors can modify the table.
+        let mut answer_to_release = None;
+        let mut pipeline_to_release = None;
+        {
+            let answers_slots = &mut self.connection_state.answers.borrow_mut().slots;
+            let hash_map::Entry::Occupied(mut entry) = answers_slots.entry(self.answer_id) else {
+                return;
+            };
+            if self.received_finish.get() {
+                // Already received `Finish` so it's our job to erase the table entry. We
+                // shouldn't have sent results if canceled, so we shouldn't have an export list
+                // to deal with.
+                debug_assert!(result_exports.is_empty());
+                answer_to_release = Some(entry.remove());
+            } else {
+                // We just have to null out call_context and set the exports.
+                let answer = entry.get_mut();
+                answer.call_context = None;
+                answer.result_exports = result_exports;
+                if should_free_pipeline {
+                    // We can free the pipeline early, because we know all pipeline calls are
+                    // invalid.
+                    pipeline_to_release = answer.pipeline.take();
+                }
+            }
+        }
+        drop(pipeline_to_release);
+        drop(answer_to_release);
+    }
+}
+
+impl<VatId> Drop for CallContext<VatId>
+where
+    VatId: 'static,
+{
+    fn drop(&mut self) {
+        if self.is_first_responder() {
+            // We haven't sent a return yet, so we must have been canceled.
+            if self.redirect_results {
+                // The reason we haven't sent a return is because the results were sent
+                // somewhere else. The pipeline could still be valid and in use.
+                self.send_return(10, |mut ret| ret.set_results_sent_elsewhere(()));
+                self.cleanup_answer_table(Vec::new(), false);
+            } else {
+                self.send_return(10, |mut ret| ret.set_canceled(()));
+                self.cleanup_answer_table(Vec::new(), true);
+            }
+        }
+    }
+}
+
+struct ResultsInner<VatId>
+where
+    VatId: 'static,
+{
+    context: Rc<CallContext<VatId>>,
+    variant: Option<ResultsVariant>,
     pipeline_sender: Option<queued::PipelineInnerSender>,
 }
 
@@ -2477,11 +2623,15 @@ where
     VatId: 'static,
 {
     fn ensure_initialized(&mut self) {
-        let answer_id = self.answer_id;
+        let answer_id = self.context.answer_id;
         if self.variant.is_none() {
             match (
-                self.redirect_results,
-                self.connection_state.connection.borrow_mut().as_mut(),
+                self.context.redirect_results,
+                self.context
+                    .connection_state
+                    .connection
+                    .borrow_mut()
+                    .as_mut(),
             ) {
                 (false, Ok(c)) => {
                     let mut message = c.new_outgoing_message(100); // size hint?
@@ -2519,20 +2669,14 @@ where
     VatId: 'static,
 {
     fn new(
-        connection_state: &Rc<ConnectionState<VatId>>,
-        answer_id: AnswerId,
-        redirect_results: bool,
+        context: Rc<CallContext<VatId>>,
         fulfiller: oneshot::Sender<ResultsInner<VatId>>,
-        finish_received: Rc<Cell<bool>>,
         pipeline_sender: Option<queued::PipelineInnerSender>,
     ) -> Self {
         Self {
             inner: Some(ResultsInner {
+                context,
                 variant: None,
-                connection_state: connection_state.clone(),
-                redirect_results,
-                answer_id,
-                finish_received,
                 pipeline_sender,
             }),
             results_done_fulfiller: Some(fulfiller),
@@ -2614,23 +2758,17 @@ impl<VatId> ResultsHook for Results<VatId> {
     ) -> (Promise<(), Error>, Box<dyn PipelineHook>) {
         match (self.inner.take(), self.results_done_fulfiller.take()) {
             (Some(inner), Some(fulfiller)) => {
-                let state = inner.connection_state.clone();
-                if request.get_brand() == state.get_brand() && !inner.redirect_results {
+                let state = inner.context.connection_state.clone();
+                if request.get_brand() == state.get_brand() && !inner.context.redirect_results {
                     // The tail call is headed towards the peer that called us in the first place, so we can
                     // optimize out the return trip.
                     if let Some((question_id, promise, pipeline)) = request.tail_send() {
-                        let mut message = state.new_outgoing_message(100).expect("no connection?"); // size hint?
-
-                        {
-                            let root: message::Builder = message.get_body().unwrap().init_as();
-                            let mut ret = root.init_return();
-                            ret.set_answer_id(inner.answer_id);
-                            ret.set_release_param_caps(false);
-                            ret.set_take_from_other_question(question_id);
+                        if inner.context.is_first_responder() {
+                            inner.context.send_return(100, |mut ret| {
+                                ret.set_take_from_other_question(question_id)
+                            }); // size hint?
+                            inner.context.cleanup_answer_table(Vec::new(), false);
                         }
-                        let _ = message.send();
-
-                        // TODO cleanupanswertable
 
                         let _ = fulfiller.send(inner); // ??
                         return (promise, pipeline);
@@ -2683,113 +2821,90 @@ impl ResultsDone {
             Ok(mut results_inner) => {
                 results_inner.ensure_initialized();
                 let early_pipeline = results_inner.pipeline_sender.is_none();
+                // If nothing below responds, dropping `context` at the end of this function
+                // sends the `Return`: `canceled`, or `resultsSentElsewhere` for a redirected call.
                 let ResultsInner {
-                    connection_state,
-                    variant,
-                    answer_id,
-                    finish_received,
-                    ..
+                    context, variant, ..
                 } = results_inner;
+                let connection_state = &context.connection_state;
+                let answer_id = context.answer_id;
                 match variant {
                     None => unreachable!(),
                     Some(ResultsVariant::Rpc(mut message, cap_table)) => {
-                        match (finish_received.get(), call_status) {
-                            (true, _) => {
-                                let hook = Box::new(Self::rpc(Rc::new(message.take()), cap_table))
-                                    as Box<dyn ResultsDoneHook>;
-                                pipeline_sender
-                                    .complete(Box::new(local::Pipeline::new(hook.clone())));
+                        if let Err(e) = call_status {
+                            context.send_error_return(&e);
+                            pipeline_sender
+                                .complete(Box::new(crate::broken::Pipeline::new(e.clone())));
+                            return Err(e);
+                        }
 
-                                // Send a Canceled return.
-                                if let Ok(connection) =
-                                    connection_state.connection.borrow_mut().as_mut()
-                                {
-                                    let mut message = connection.new_outgoing_message(10);
-                                    {
-                                        let root: message::Builder =
-                                            message.get_body()?.get_as()?;
-                                        let mut ret = root.init_return();
-                                        ret.set_answer_id(answer_id);
-                                        ret.set_release_param_caps(false);
-                                        ret.set_canceled(());
-                                    }
-                                    let _ = message.send();
-                                }
+                        // Avoid sending results if canceled so that we don't have to figure out
+                        // whether or not `releaseResultCaps` was set in the already-received
+                        // `Finish`.
+                        if context.received_finish.get() || !context.is_first_responder() {
+                            let hook = Box::new(Self::rpc(Rc::new(message.take()), cap_table))
+                                as Box<dyn ResultsDoneHook>;
+                            pipeline_sender.complete(Box::new(local::Pipeline::new(hook.clone())));
+                            return Ok(hook);
+                        }
 
-                                connection_state.answer_has_sent_return(answer_id, Vec::new());
-                                Ok(hook)
+                        let mut targets = Vec::with_capacity(cap_table.len());
+                        let written = (|| {
+                            let root: message::Builder = message.get_body()?.get_as()?;
+                            let message::Return(Ok(mut ret)) = root.which()? else {
+                                unreachable!()
+                            };
+                            if cap_table.is_empty() {
+                                ret.set_no_finish_needed(true);
                             }
-                            (false, Ok(())) => {
-                                let mut targets = Vec::with_capacity(cap_table.len());
-                                let exports = {
-                                    let root: message::Builder = message.get_body()?.get_as()?;
-                                    let message::Return(Ok(mut ret)) = root.which()? else {
-                                        unreachable!()
-                                    };
-                                    if cap_table.is_empty() {
-                                        ret.set_no_finish_needed(true);
-                                        finish_received.set(true);
-                                    }
-                                    let crate::rpc_capnp::return_::Results(Ok(payload)) =
-                                        ret.which()?
-                                    else {
-                                        unreachable!()
-                                    };
-                                    ConnectionState::write_descriptors(
-                                        &connection_state,
-                                        &cap_table,
-                                        payload,
-                                        |target| targets.push(target),
-                                    )?
-                                };
-
-                                let (_promise, m) = message.send();
-                                connection_state.answer_has_sent_return(answer_id, exports);
-                                let hook = Box::new(Self::rpc(m.clone(), targets))
-                                    as Box<dyn ResultsDoneHook>;
-                                if early_pipeline {
-                                    let mut answers = connection_state.answers.borrow_mut();
-                                    if let Some(answer) = answers.slots.get_mut(&answer_id) {
-                                        if let Some(ref mut pipeline) = answer.pipeline {
-                                            let returned = Box::new(Self::rpc(m, cap_table));
-                                            let post_return = PostReturnPipeline::new(
-                                                pipeline.add_ref(),
-                                                returned,
-                                                hook.clone(),
-                                            );
-                                            *pipeline = Box::new(post_return);
-                                        }
-                                    }
-                                }
-                                pipeline_sender
-                                    .complete(Box::new(local::Pipeline::new(hook.clone())));
-                                Ok(hook)
-                            }
-                            (false, Err(e)) => {
-                                // Send an error return.
-                                if let Ok(connection) =
-                                    connection_state.connection.borrow_mut().as_mut()
-                                {
-                                    let mut message = connection.new_outgoing_message(50); // XXX size hint
-                                    {
-                                        let root: message::Builder =
-                                            message.get_body()?.get_as()?;
-                                        let mut ret = root.init_return();
-                                        ret.set_answer_id(answer_id);
-                                        ret.set_release_param_caps(false);
-                                        let mut exc = ret.init_exception();
-                                        from_error(&e, exc.reborrow());
-                                    }
-                                    let _ = message.send();
-                                }
-                                connection_state.answer_has_sent_return(answer_id, Vec::new());
-
+                            let crate::rpc_capnp::return_::Results(Ok(payload)) = ret.which()?
+                            else {
+                                unreachable!()
+                            };
+                            ConnectionState::write_descriptors(
+                                connection_state,
+                                &cap_table,
+                                payload,
+                                |target| targets.push(target),
+                            )
+                        })();
+                        let exports = match written {
+                            Ok(exports) => exports,
+                            Err(e) => {
+                                // The results cannot be sent. Report the failure instead.
+                                context.error_return(&e);
                                 pipeline_sender
                                     .complete(Box::new(crate::broken::Pipeline::new(e.clone())));
+                                return Err(e);
+                            }
+                        };
+                        if cap_table.is_empty() {
+                            // Tell ourselves that a finish was already received, so that
+                            // `cleanup_answer_table()` removes the answer table entry.
+                            context.received_finish.set(true);
+                        }
 
-                                Err(e)
+                        let (_promise, m) = message.send();
+                        // With no caps in the results, the pipeline is irrelevant.
+                        context.cleanup_answer_table(exports, cap_table.is_empty());
+                        let hook =
+                            Box::new(Self::rpc(m.clone(), targets)) as Box<dyn ResultsDoneHook>;
+                        if early_pipeline {
+                            let mut answers = connection_state.answers.borrow_mut();
+                            if let Some(answer) = answers.slots.get_mut(&answer_id) {
+                                if let Some(ref mut pipeline) = answer.pipeline {
+                                    let returned = Box::new(Self::rpc(m, cap_table));
+                                    let post_return = PostReturnPipeline::new(
+                                        pipeline.add_ref(),
+                                        returned,
+                                        hook.clone(),
+                                    );
+                                    *pipeline = Box::new(post_return);
+                                }
                             }
                         }
+                        pipeline_sender.complete(Box::new(local::Pipeline::new(hook.clone())));
+                        Ok(hook)
                     }
                     Some(ResultsVariant::LocallyRedirected(results_done, cap_table)) => {
                         if let Err(error) = call_status {
@@ -2799,7 +2914,7 @@ impl ResultsDone {
                         }
                         let cap_table = cap_table
                             .into_iter()
-                            .map(|cap| cap.map(|cap| Client::reflected(&connection_state, cap)))
+                            .map(|cap| cap.map(|cap| Client::reflected(connection_state, cap)))
                             .collect();
                         let hook = Box::new(Self::redirected(results_done, cap_table))
                             as Box<dyn ResultsDoneHook>;
@@ -4120,17 +4235,12 @@ mod disconnect_tests {
             DisconnectAt::Drop,
         );
         let observed = cap.observed.clone();
-        let answer = Answer::new();
+        let context = CallContext::new(&state, 0, false);
+        let mut answer = Answer::new();
+        answer.call_context = Some(Rc::downgrade(&context));
         let (done, completion) = oneshot::channel();
         let (pipeline_sender, _pipeline) = queued::Pipeline::new();
-        let mut results = Results::new(
-            &state,
-            0,
-            false,
-            done,
-            answer.received_finish.clone(),
-            Some(pipeline_sender.weak_clone()),
-        );
+        let mut results = Results::new(context, done, Some(pipeline_sender.weak_clone()));
         state.answers.borrow_mut().slots.insert(0, answer);
         results.get().unwrap().set_as_capability(Box::new(cap));
         drop(results);
@@ -4145,7 +4255,7 @@ mod disconnect_tests {
         {
             let answers = state.answers.borrow();
             let answer = answers.slots.get(&0).unwrap();
-            assert!(!answer.return_has_been_sent);
+            assert!(answer.call_context.is_none());
             assert!(answer.result_exports.is_empty());
         }
         assert_cleaned_up(&state, observed);
