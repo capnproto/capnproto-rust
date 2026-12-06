@@ -1,3 +1,6 @@
+## v0.28.4
+- Improve cleanup on call cancellation.
+
 ## v0.28.3
 - Avoid the Tribble 4-way race condition.
 
