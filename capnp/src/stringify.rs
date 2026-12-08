@@ -46,8 +46,37 @@ impl Indent {
     }
 }
 
-fn cvt<T, E>(r: core::result::Result<T, E>) -> Result<T, fmt::Error> {
-    r.map_err(|_| fmt::Error)
+/// Prints a placeholder for a value that could not be read.
+///
+/// Malformed messages are a normal occurrence, so they must not cause formatting
+/// to fail. A `Debug` implementation that returns an error makes `format!()`,
+/// `println!()`, and `to_string()` panic.
+fn print_error(formatter: &mut Formatter, error: &dyn fmt::Display) -> Result<(), fmt::Error> {
+    write!(formatter, "<error: {error}>")
+}
+
+fn print_field(
+    st: crate::dynamic_struct::Reader,
+    field: crate::schema::Field,
+    formatter: &mut Formatter,
+    indent: Indent,
+) -> Result<(), fmt::Error> {
+    match field.get_proto().get_name().map(|name| name.to_str()) {
+        Ok(Ok(name)) => formatter.write_str(name)?,
+        Ok(Err(e)) => print_error(formatter, &e)?,
+        Err(e) => print_error(formatter, &e)?,
+    }
+    formatter.write_str(" = ")?;
+    match st.get(field) {
+        Ok(value) => print(value, formatter, indent),
+        Err(e) => print_error(formatter, &e),
+    }
+}
+
+/// Returns whether the field should be printed. If we can't tell, then we say
+/// that it should be, so that the error shows up when we try to print it.
+fn has_field(st: crate::dynamic_struct::Reader, field: crate::schema::Field) -> bool {
+    st.has(field).unwrap_or(true)
 }
 
 pub(crate) fn print(
@@ -68,12 +97,20 @@ pub(crate) fn print(
         dynamic_value::Reader::UInt64(x) => write!(formatter, "{x}"),
         dynamic_value::Reader::Float32(x) => write!(formatter, "{x}"),
         dynamic_value::Reader::Float64(x) => write!(formatter, "{x}"),
-        dynamic_value::Reader::Enum(e) => match cvt(e.get_enumerant())? {
-            Some(enumerant) => {
-                formatter.write_str(cvt(cvt(enumerant.get_proto().get_name())?.to_str())?)
+        dynamic_value::Reader::Enum(e) => {
+            let name = match e.get_enumerant() {
+                Ok(Some(enumerant)) => match enumerant.get_proto().get_name() {
+                    Ok(name) => name.to_str().ok(),
+                    Err(_) => None,
+                },
+                _ => None,
+            };
+            match name {
+                Some(name) => formatter.write_str(name),
+                // Fall back to the numeric value.
+                None => write!(formatter, "{}", e.get_value()),
             }
-            None => write!(formatter, "{}", e.get_value()),
-        },
+        }
         dynamic_value::Reader::Text(t) => write!(formatter, "{t:?}"),
         dynamic_value::Reader::Data(d) => {
             formatter.write_str("0x\"")?;
@@ -90,7 +127,10 @@ pub(crate) fn print(
                 let indent2 = indent.next();
                 for (idx, value) in list.iter().enumerate() {
                     indent2.maybe_newline(formatter)?;
-                    print(cvt(value)?, formatter, indent2)?;
+                    match value {
+                        Ok(value) => print(value, formatter, indent2)?,
+                        Err(e) => print_error(formatter, &e)?,
+                    }
                     if idx + 1 < list.len() as usize {
                         indent2.comma(formatter)?;
                     }
@@ -101,24 +141,27 @@ pub(crate) fn print(
         }
         dynamic_value::Reader::Struct(st) => {
             let schema = st.get_schema();
-            let union_fields = cvt(schema.get_union_fields())?;
-            let non_union_fields = cvt(schema.get_non_union_fields())?;
+            let union_fields = match schema.get_union_fields() {
+                Ok(fields) => fields,
+                Err(e) => return print_error(formatter, &e),
+            };
+            let non_union_fields = match schema.get_non_union_fields() {
+                Ok(fields) => fields,
+                Err(e) => return print_error(formatter, &e),
+            };
             if union_fields.len() + non_union_fields.len() == 0 {
                 return formatter.write_str("()");
             }
+            let active_union_field = match st.which() {
+                Ok(field) => field,
+                Err(e) => return print_error(formatter, &e),
+            };
             formatter.write_str("(")?;
             let indent2 = indent.next();
-            let mut union_field = match cvt(st.which())? {
-                None => None,
-                Some(field) => {
-                    // If it's not the default discriminant, then we always need to print it.
-                    if field.get_proto().get_discriminant_value() != 0 || cvt(st.has(field))? {
-                        Some(field)
-                    } else {
-                        None
-                    }
-                }
-            };
+            // If it's not the default discriminant, then we always need to print it.
+            let mut union_field = active_union_field.filter(|&field| {
+                field.get_proto().get_discriminant_value() != 0 || has_field(st, field)
+            });
             let mut first = true;
             for field in non_union_fields {
                 if let Some(ff) = union_field {
@@ -130,22 +173,18 @@ pub(crate) fn print(
                             indent2.comma(formatter)?;
                         }
                         indent2.maybe_newline(formatter)?;
-                        formatter.write_str(cvt(cvt(ff.get_proto().get_name())?.to_str())?)?;
-                        formatter.write_str(" = ")?;
-                        print(cvt(st.get(ff))?, formatter, indent2)?;
+                        print_field(st, ff, formatter, indent2)?;
                         union_field = None;
                     }
                 }
-                if cvt(st.has(field))? {
+                if has_field(st, field) {
                     if first {
                         first = false
                     } else {
                         indent2.comma(formatter)?;
                     }
                     indent2.maybe_newline(formatter)?;
-                    formatter.write_str(cvt(cvt(field.get_proto().get_name())?.to_str())?)?;
-                    formatter.write_str(" = ")?;
-                    print(cvt(st.get(field))?, formatter, indent2)?;
+                    print_field(st, field, formatter, indent2)?;
                 }
             }
             if let Some(ff) = union_field {
@@ -154,9 +193,7 @@ pub(crate) fn print(
                     indent2.comma(formatter)?;
                 }
                 indent2.maybe_newline(formatter)?;
-                formatter.write_str(cvt(cvt(ff.get_proto().get_name())?.to_str())?)?;
-                formatter.write_str(" = ")?;
-                print(cvt(st.get(ff))?, formatter, indent2)?;
+                print_field(st, ff, formatter, indent2)?;
             }
             indent.maybe_newline(formatter)?;
             formatter.write_str(")")
