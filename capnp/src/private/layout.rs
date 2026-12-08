@@ -382,7 +382,7 @@ mod wire_helpers {
     };
     use crate::private::layout::{data_bits_per_element, pointers_per_element};
     #[cfg(feature = "alloc")]
-    use crate::private::layout::{extract_cap, inject_cap};
+    use crate::private::layout::{drop_cap, extract_cap, inject_cap};
     use crate::private::units::*;
     use crate::text;
     use crate::{Error, ErrorKind, MessageSize, Result};
@@ -446,6 +446,7 @@ mod wire_helpers {
     #[inline]
     pub(crate) unsafe fn allocate(
         arena: &mut dyn BuilderArena,
+        cap_table: Option<&mut CapTable>,
         reff: *mut WirePointer,
         segment_id: u32,
         amount: WordCount32,
@@ -454,7 +455,7 @@ mod wire_helpers {
         unsafe {
             let is_null = (*reff).is_null();
             if !is_null {
-                zero_object(arena, segment_id, reff)
+                zero_object(arena, segment_id, cap_table, reff)
             }
 
             if amount == 0 && kind == WirePointerKind::Struct {
@@ -598,16 +599,30 @@ mod wire_helpers {
     pub(crate) unsafe fn zero_object(
         arena: &mut dyn BuilderArena,
         segment_id: u32,
+        cap_table: Option<&mut CapTable>,
         reff: *mut WirePointer,
     ) {
         unsafe {
             //# Zero out the pointed-to object. Use when the pointer is
             //# about to be overwritten making the target object no longer
-            //# reachable.
+            //# reachable. Any capabilities that the object holds get dropped
+            //# from `cap_table`.
 
             match (*reff).kind() {
-                WirePointerKind::Struct | WirePointerKind::List | WirePointerKind::Other => {
-                    zero_object_helper(arena, segment_id, reff, WirePointer::mut_target(reff))
+                WirePointerKind::Struct | WirePointerKind::List => zero_object_helper(
+                    arena,
+                    segment_id,
+                    cap_table,
+                    reff,
+                    WirePointer::mut_target(reff),
+                ),
+                WirePointerKind::Other => {
+                    // A capability pointer (or some unknown kind of pointer) does not
+                    // point at anything in the message, so there is nothing to zero.
+                    #[cfg(feature = "alloc")]
+                    if (*reff).is_capability() {
+                        drop_cap(cap_table, (*reff).cap_index() as usize);
+                    }
                 }
                 WirePointerKind::Far => {
                     let segment_id = (*reff).far_segment_id();
@@ -621,11 +636,11 @@ mod wire_helpers {
                         let (seg_start, _seg_len) = arena.get_segment_mut(segment_id);
                         let ptr = seg_start
                             .add((*pad).far_position_in_segment() as usize * BYTES_PER_WORD);
-                        zero_object_helper(arena, segment_id, pad.add(1), ptr);
+                        zero_object_helper(arena, segment_id, cap_table, pad.add(1), ptr);
 
                         ptr::write_bytes(pad, 0u8, 2);
                     } else {
-                        zero_object(arena, segment_id, pad);
+                        zero_object(arena, segment_id, cap_table, pad);
                         ptr::write_bytes(pad, 0u8, 1);
                     }
                 }
@@ -636,13 +651,14 @@ mod wire_helpers {
     pub(crate) unsafe fn zero_object_helper(
         arena: &mut dyn BuilderArena,
         segment_id: u32,
+        mut cap_table: Option<&mut CapTable>,
         tag: *mut WirePointer,
         ptr: *mut u8,
     ) {
         unsafe {
             match (*tag).kind() {
                 WirePointerKind::Other => {
-                    panic!("Don't know how to handle OTHER")
+                    // The tag of an object is never a capability pointer.
                 }
                 WirePointerKind::Struct => {
                     let pointer_section: *mut WirePointer =
@@ -650,7 +666,12 @@ mod wire_helpers {
 
                     let count = (*tag).struct_ptr_count();
                     for i in 0..count {
-                        zero_object(arena, segment_id, pointer_section.add(i as usize));
+                        zero_object(
+                            arena,
+                            segment_id,
+                            cap_table.as_deref_mut(),
+                            pointer_section.add(i as usize),
+                        );
                     }
                     ptr::write_bytes(
                         ptr,
@@ -672,7 +693,12 @@ mod wire_helpers {
                     Pointer => {
                         let count = (*tag).list_element_count() as usize;
                         for i in 0..count {
-                            zero_object(arena, segment_id, ptr.add(i * BYTES_PER_WORD) as *mut _);
+                            zero_object(
+                                arena,
+                                segment_id,
+                                cap_table.as_deref_mut(),
+                                ptr.add(i * BYTES_PER_WORD) as *mut _,
+                            );
                         }
                         ptr::write_bytes(ptr, 0u8, count * BYTES_PER_WORD);
                     }
@@ -692,7 +718,12 @@ mod wire_helpers {
                             for _ in 0..count {
                                 pos = pos.add(data_size as usize * BYTES_PER_WORD);
                                 for _ in 0..pointer_count {
-                                    zero_object(arena, segment_id, pos as *mut WirePointer);
+                                    zero_object(
+                                        arena,
+                                        segment_id,
+                                        cap_table.as_deref_mut(),
+                                        pos as *mut WirePointer,
+                                    );
                                     pos = pos.add(BYTES_PER_WORD);
                                 }
                             }
@@ -932,6 +963,7 @@ mod wire_helpers {
                         let src_ptr = WirePointer::target(src);
                         let (dst_ptr, dst, segment_id) = allocate(
                             arena,
+                            cap_table.as_deref_mut(),
                             dst,
                             segment_id,
                             (*src).struct_word_size(),
@@ -965,8 +997,14 @@ mod wire_helpers {
                                 * u64::from(data_bits_per_element((*src).list_element_size())),
                         );
                         let src_ptr = WirePointer::target(src);
-                        let (dst_ptr, dst, segment_id) =
-                            allocate(arena, dst, segment_id, word_count, WirePointerKind::List);
+                        let (dst_ptr, dst, segment_id) = allocate(
+                            arena,
+                            cap_table.as_deref_mut(),
+                            dst,
+                            segment_id,
+                            word_count,
+                            WirePointerKind::List,
+                        );
                         copy_nonoverlapping_check_zero(
                             src_ptr,
                             dst_ptr,
@@ -983,6 +1021,7 @@ mod wire_helpers {
                         let src_refs: *const WirePointer = WirePointer::target(src) as _;
                         let (dst_refs, dst, segment_id) = allocate(
                             arena,
+                            cap_table.as_deref_mut(),
                             dst,
                             segment_id,
                             (*src).list_element_count(),
@@ -1007,6 +1046,7 @@ mod wire_helpers {
                         let src_ptr = WirePointer::target(src);
                         let (dst_ptr, dst, segment_id) = allocate(
                             arena,
+                            cap_table.as_deref_mut(),
                             dst,
                             segment_id,
                             (*src).list_inline_composite_word_count() + 1,
@@ -1175,12 +1215,13 @@ mod wire_helpers {
         arena: &'a mut dyn BuilderArena,
         reff: *mut WirePointer,
         segment_id: u32,
-        cap_table: Option<&'a mut CapTable>,
+        mut cap_table: Option<&'a mut CapTable>,
         size: StructSize,
     ) -> StructBuilder<'a> {
         unsafe {
             let (ptr, reff, segment_id) = allocate(
                 arena,
+                cap_table.as_deref_mut(),
                 reff,
                 segment_id,
                 size.total(),
@@ -1267,8 +1308,14 @@ mod wire_helpers {
                 //# Don't let allocate() zero out the object just yet.
                 zero_pointer_and_fars(arena, segment_id, reff)?;
 
-                let (ptr, reff, segment_id) =
-                    allocate(arena, reff, segment_id, total_size, WirePointerKind::Struct);
+                let (ptr, reff, segment_id) = allocate(
+                    arena,
+                    cap_table.as_deref_mut(),
+                    reff,
+                    segment_id,
+                    total_size,
+                    WirePointerKind::Struct,
+                );
                 (*reff).set_struct_size_from_pieces(new_data_size, new_pointer_count);
 
                 // Copy data section.
@@ -1326,7 +1373,7 @@ mod wire_helpers {
         arena: &'a mut dyn BuilderArena,
         reff: *mut WirePointer,
         segment_id: u32,
-        cap_table: Option<&'a mut CapTable>,
+        mut cap_table: Option<&'a mut CapTable>,
         element_count: ElementCount32,
         element_size: ElementSize,
     ) -> ListBuilder<'a> {
@@ -1346,8 +1393,14 @@ mod wire_helpers {
             let pointer_count = pointers_per_element(element_size);
             let step = data_size + pointer_count * u32::try_from(BITS_PER_POINTER).unwrap();
             let word_count = round_bits_up_to_words(u64::from(element_count) * u64::from(step));
-            let (ptr, reff, segment_id) =
-                allocate(arena, reff, segment_id, word_count, WirePointerKind::List);
+            let (ptr, reff, segment_id) = allocate(
+                arena,
+                cap_table.as_deref_mut(),
+                reff,
+                segment_id,
+                word_count,
+                WirePointerKind::List,
+            );
 
             (*reff).set_list_size_and_count(element_size, element_count);
 
@@ -1370,7 +1423,7 @@ mod wire_helpers {
         arena: &'a mut dyn BuilderArena,
         reff: *mut WirePointer,
         segment_id: u32,
-        cap_table: Option<&'a mut CapTable>,
+        mut cap_table: Option<&'a mut CapTable>,
         element_count: ElementCount32,
         element_size: StructSize,
     ) -> ListBuilder<'a> {
@@ -1386,6 +1439,7 @@ mod wire_helpers {
             let word_count: WordCount32 = WordCount32::try_from(word_count_u64).unwrap();
             let (ptr, reff, segment_id) = allocate(
                 arena,
+                cap_table.as_deref_mut(),
                 reff,
                 segment_id,
                 u32::try_from(POINTER_SIZE_IN_WORDS).unwrap() + word_count,
@@ -1650,6 +1704,7 @@ mod wire_helpers {
 
                 let (mut new_ptr, new_ref, new_segment_id) = allocate(
                     arena,
+                    cap_table.as_deref_mut(),
                     orig_ref,
                     orig_segment_id,
                     total_size + u32::try_from(POINTER_SIZE_IN_WORDS).unwrap(),
@@ -1763,6 +1818,7 @@ mod wire_helpers {
 
                     let (mut new_ptr, new_ref, new_segment_id) = allocate(
                         arena,
+                        cap_table.as_deref_mut(),
                         orig_ref,
                         orig_segment_id,
                         total_words + u32::try_from(POINTER_SIZE_IN_WORDS).unwrap(),
@@ -1829,12 +1885,13 @@ mod wire_helpers {
     }
 
     #[inline]
-    pub(crate) unsafe fn init_text_pointer(
-        arena: &mut dyn BuilderArena,
+    pub(crate) unsafe fn init_text_pointer<'a>(
+        arena: &'a mut dyn BuilderArena,
+        cap_table: Option<&mut CapTable>,
         reff: *mut WirePointer,
         segment_id: u32,
         size: ByteCount32,
-    ) -> SegmentAnd<text::Builder<'_>> {
+    ) -> SegmentAnd<text::Builder<'a>> {
         unsafe {
             assert!(size < (1 << 29), "text size too large");
 
@@ -1844,6 +1901,7 @@ mod wire_helpers {
             //# Allocate the space.
             let (ptr, reff, segment_id) = allocate(
                 arena,
+                cap_table,
                 reff,
                 segment_id,
                 round_bytes_up_to_words(byte_size),
@@ -1914,18 +1972,20 @@ mod wire_helpers {
     }
 
     #[inline]
-    pub(crate) unsafe fn init_data_pointer(
-        arena: &mut dyn BuilderArena,
+    pub(crate) unsafe fn init_data_pointer<'a>(
+        arena: &'a mut dyn BuilderArena,
+        cap_table: Option<&mut CapTable>,
         reff: *mut WirePointer,
         segment_id: u32,
         size: ByteCount32,
-    ) -> SegmentAnd<data::Builder<'_>> {
+    ) -> SegmentAnd<data::Builder<'a>> {
         unsafe {
             assert!(size < (1 << 29), "data size too large");
 
             //# Allocate the space.
             let (ptr, reff, segment_id) = allocate(
                 arena,
+                cap_table,
                 reff,
                 segment_id,
                 round_bytes_up_to_words(size),
@@ -2044,8 +2104,14 @@ mod wire_helpers {
             let total_size: WordCount32 =
                 data_words + u32::from(ptr_count) * u32::try_from(WORDS_PER_POINTER).unwrap();
 
-            let (ptr, reff, segment_id) =
-                allocate(arena, reff, segment_id, total_size, WirePointerKind::Struct);
+            let (ptr, reff, segment_id) = allocate(
+                arena,
+                cap_table.as_deref_mut(),
+                reff,
+                segment_id,
+                total_size,
+                WirePointerKind::Struct,
+            );
             (*reff).set_struct_size_from_pieces(u16::try_from(data_words).unwrap(), ptr_count);
 
             if value.data_size == 1 {
@@ -2079,14 +2145,16 @@ mod wire_helpers {
 
     #[cfg(feature = "alloc")]
     pub(crate) unsafe fn set_capability_pointer(
-        _arena: &mut dyn BuilderArena,
-        _segment_id: u32,
-        cap_table: Option<&mut CapTable>,
+        arena: &mut dyn BuilderArena,
+        segment_id: u32,
+        mut cap_table: Option<&mut CapTable>,
         reff: *mut WirePointer,
         cap: alloc::boxed::Box<dyn ClientHook>,
     ) {
         unsafe {
-            // TODO if ref is not null, zero object.
+            if !(*reff).is_null() {
+                zero_object(arena, segment_id, cap_table.as_deref_mut(), reff);
+            }
             (*reff).set_cap(u32::try_from(inject_cap(cap_table, cap)).unwrap());
         }
     }
@@ -2105,8 +2173,14 @@ mod wire_helpers {
 
             if value.element_size != ElementSize::InlineComposite {
                 //# List of non-structs.
-                let (ptr, reff, segment_id) =
-                    allocate(arena, reff, segment_id, total_size, WirePointerKind::List);
+                let (ptr, reff, segment_id) = allocate(
+                    arena,
+                    cap_table.as_deref_mut(),
+                    reff,
+                    segment_id,
+                    total_size,
+                    WirePointerKind::List,
+                );
 
                 if value.element_size == ElementSize::Pointer {
                     //# List of pointers.
@@ -2213,6 +2287,7 @@ mod wire_helpers {
 
                 let (ptr, reff, segment_id) = allocate(
                     arena,
+                    cap_table.as_deref_mut(),
                     reff,
                     segment_id,
                     total_size + u32::try_from(POINTER_SIZE_IN_WORDS).unwrap(),
@@ -2277,6 +2352,9 @@ mod wire_helpers {
     ) -> Result<SegmentAnd<*mut u8>> {
         unsafe {
             if (*src.pointer).is_null() {
+                if !(*dst).is_null() {
+                    zero_object(dst_arena, dst_segment_id, dst_cap_table, dst);
+                }
                 ptr::write_bytes(dst, 0, 1);
                 return Ok(SegmentAnd {
                     segment_id: dst_segment_id,
@@ -2890,6 +2968,15 @@ fn inject_cap(cap_table: Option<&mut CapTable>, cap: alloc::boxed::Box<dyn Clien
     cap_table.len() - 1
 }
 
+/// Releases the capability at `index`, leaving its slot empty so that the indices of
+/// the other capabilities in the table stay valid.
+#[cfg(feature = "alloc")]
+fn drop_cap(cap_table: Option<&mut CapTable>, index: usize) {
+    if let Some(slot) = cap_table.and_then(|table| table.get_mut(index)) {
+        *slot = None;
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct PointerReader<'a> {
     arena: &'a dyn ReaderArena,
@@ -3249,14 +3336,28 @@ impl<'a> PointerBuilder<'a> {
     #[inline]
     pub fn init_text(self, size: ByteCount32) -> text::Builder<'a> {
         unsafe {
-            wire_helpers::init_text_pointer(self.arena, self.pointer, self.segment_id, size).value
+            wire_helpers::init_text_pointer(
+                self.arena,
+                self.cap_table,
+                self.pointer,
+                self.segment_id,
+                size,
+            )
+            .value
         }
     }
 
     #[inline]
     pub fn init_data(self, size: ByteCount32) -> data::Builder<'a> {
         unsafe {
-            wire_helpers::init_data_pointer(self.arena, self.pointer, self.segment_id, size).value
+            wire_helpers::init_data_pointer(
+                self.arena,
+                self.cap_table,
+                self.pointer,
+                self.segment_id,
+                size,
+            )
+            .value
         }
     }
 
@@ -3319,7 +3420,12 @@ impl<'a> PointerBuilder<'a> {
         if other.pointer.is_null() {
             if !self.pointer.is_null() {
                 unsafe {
-                    wire_helpers::zero_object(self.arena, self.segment_id, self.pointer);
+                    wire_helpers::zero_object(
+                        self.arena,
+                        self.segment_id,
+                        self.cap_table.as_deref_mut(),
+                        self.pointer,
+                    );
                     *self.pointer = mem::zeroed();
                 }
             }
@@ -3340,7 +3446,12 @@ impl<'a> PointerBuilder<'a> {
 
     pub fn clear(&mut self) {
         unsafe {
-            wire_helpers::zero_object(self.arena, self.segment_id, self.pointer);
+            wire_helpers::zero_object(
+                self.arena,
+                self.segment_id,
+                self.cap_table.as_deref_mut(),
+                self.pointer,
+            );
             ptr::write_bytes(self.pointer, 0, 1);
         }
     }
@@ -3690,6 +3801,7 @@ impl<'a> StructBuilder<'a> {
                 wire_helpers::zero_object(
                     self.arena,
                     self.segment_id,
+                    self.cap_table.as_deref_mut(),
                     self.pointers.add(i) as *mut _,
                 );
             }
