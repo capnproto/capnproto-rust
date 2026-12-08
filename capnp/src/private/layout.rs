@@ -1585,6 +1585,13 @@ mod wire_helpers {
                 let data_size = data_bits_per_element(old_size);
                 let pointer_count = pointers_per_element(old_size);
 
+                if old_size == Bit && element_size != Bit {
+                    // The reader side rejects this too. See `read_list_pointer()`.
+                    return Err(Error::from_kind(
+                        ErrorKind::FoundBitListWhereStructListWasExpected,
+                    ));
+                }
+
                 if data_size < data_bits_per_element(element_size)
                     || pointer_count < pointers_per_element(element_size)
                 {
