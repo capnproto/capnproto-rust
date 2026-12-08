@@ -1775,6 +1775,18 @@ mod wire_helpers {
 
                 if old_size == ElementSize::Void {
                     // Nothing to copy, just allocate a new list.
+
+                    // A list of Void takes up no space, so its element count is not
+                    // limited by the size of the message it came from. Check the size
+                    // here, because init_struct_list_pointer() panics if it is too large.
+                    let total_words_u64 =
+                        u64::from(element_size.total()) * u64::from(element_count);
+                    if total_words_u64 >= (1 << 29) {
+                        return Err(Error::from_kind(ErrorKind::MessageTooLarge(
+                            usize::try_from(total_words_u64).unwrap_or(usize::MAX),
+                        )));
+                    }
+
                     Ok(init_struct_list_pointer(
                         arena,
                         orig_ref,
