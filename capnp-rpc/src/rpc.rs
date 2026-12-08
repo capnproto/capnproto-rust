@@ -3729,12 +3729,16 @@ impl PipelineHook for PostReturnPipeline {
             return broken::new_cap(Self::mismatch());
         };
         let cap: Box<dyn ClientHook> = crate::new_future_client(async move {
+            // `wait` does not keep its capability alive. Once `Finish` arrives, nothing
+            // else might be holding that capability, so hold it here until it resolves.
+            let mut _waiting_on = early;
             loop {
                 let mut current = wait.await?;
                 if Self::reaches(&mut current, &*returned) {
                     return Ok(described);
                 }
                 wait = current.when_more_resolved().ok_or_else(Self::mismatch)?;
+                _waiting_on = current;
             }
         });
         self.0.waiting.borrow_mut().insert(key, cap.clone());
