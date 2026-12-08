@@ -235,14 +235,22 @@ impl<'a> Builder<'a> {
             TypeVariant::Data => Ok(dynamic_value::Builder::Data(
                 self.builder.get_pointer_element(index).get_data(None)?,
             )),
-            TypeVariant::List(element_type) => Ok(Builder {
-                builder: self
-                    .builder
-                    .get_pointer_element(index)
-                    .get_list(element_type.expected_element_size(), None)?,
-                element_type,
+            TypeVariant::List(element_type) => {
+                let p = self.builder.get_pointer_element(index);
+                let builder = if let TypeVariant::Struct(ss) = element_type.which() {
+                    p.get_struct_list(
+                        crate::dynamic_struct::struct_size_from_schema(ss.into())?,
+                        None,
+                    )?
+                } else {
+                    p.get_list(element_type.expected_element_size(), None)?
+                };
+                Ok(Builder {
+                    builder,
+                    element_type,
+                }
+                .into())
             }
-            .into()),
             TypeVariant::Struct(ss) => {
                 let r = self.builder.get_struct_element(index);
                 Ok(dynamic_value::Builder::Struct(
