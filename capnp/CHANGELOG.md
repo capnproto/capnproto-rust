@@ -1,3 +1,9 @@
+## v0.28.5
+- Fix out-of-bounds read after `ListBuilder::into_reader()` on upgraded lists.
+- Fix pointer count bug observable when the result of
+  `capnp::raw::get_struct_pointer_section()` get passed back in as an argument
+  to a setter method.
+
 ## v0.28.4
 - Add more bounds checking to avoid overflow on huge allocations.
 
