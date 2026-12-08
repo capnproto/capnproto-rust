@@ -129,7 +129,22 @@ where
     finish(&name, a, b, c, d, a2);
 }
 
+/// The full matrix takes a long time under Miri, so there we only run enough of
+/// it to cover each kind of in-place upgrade: from a void list, from a primitive
+/// list, from a pointer list, and from struct lists that lack a data section or
+/// a pointer section.
+const MIRI_SOURCES: &[&str] = &["void", "u8", "text", "capnp_version", "parameter"];
+
 fn check_all(name: &str, make: &dyn Fn() -> Msg) {
+    if cfg!(miri) {
+        if MIRI_SOURCES.contains(&name) {
+            check_prim::<()>(name, make);
+            check_prim::<u8>(name, make);
+            check_text(name, make);
+            check_struct::<superclass::Owned>(name, make);
+        }
+        return;
+    }
     check_prim::<()>(name, make);
     check_prim::<bool>(name, make);
     check_prim::<u8>(name, make);
