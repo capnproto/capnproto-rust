@@ -2108,7 +2108,7 @@ mod wire_helpers {
                 let (ptr, reff, segment_id) =
                     allocate(arena, reff, segment_id, total_size, WirePointerKind::List);
 
-                if value.struct_pointer_count == 1 {
+                if value.element_size == ElementSize::Pointer {
                     //# List of pointers.
                     (*reff).set_list_size_and_count(Pointer, value.element_count);
                     for i in 0..value.element_count {
@@ -3406,7 +3406,7 @@ impl<'a> StructReader<'a> {
             element_size: ElementSize::Pointer,
             step: BitCount32::try_from(BITS_PER_WORD).unwrap(),
             struct_data_size: 0,
-            struct_pointer_count: 0,
+            struct_pointer_count: 1,
             nesting_limit: self.nesting_limit,
         }
     }
