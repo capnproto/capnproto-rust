@@ -1,3 +1,16 @@
+## v0.28.6
+- Fix panic when clearing or overwriting a pointer that holds a capability.
+- Release a capability when its pointer gets cleared or overwritten. Its slot in
+  the capability table becomes `None`. Previously, it stayed alive until the
+  message was dropped.
+- Zero the old object when a pointer gets overwritten by a capability or by a
+  copy of a null pointer.
+- Fix panic when a builder accesses a huge `List(Void)` as a struct list.
+- Fix panic in `dynamic_list::Builder::get()` on a list of struct lists.
+- Return an error when a builder accesses a `List(Bool)` as another kind of
+  list, as the reader side already did.
+- `Debug` impls no longer return an error when a value cannot be read.
+
 ## v0.28.5
 - Fix out-of-bounds read after `ListBuilder::into_reader()` on upgraded lists.
 - Fix pointer count bug observable when the result of

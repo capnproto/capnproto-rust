@@ -1,3 +1,7 @@
+## v0.28.5
+- Fix rejected calls and Disembargo after `set_pipeline()` when a Finish arrives
+  before the pipelined capability resolves.
+
 ## v0.28.4
 - Improve cleanup on call cancellation.
 
