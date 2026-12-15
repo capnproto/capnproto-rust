@@ -78,6 +78,16 @@ pub(crate) fn offset_in_segment(
     isize::try_from(offset).ok()
 }
 
+/// # Safety
+///
+/// - When [`get_segment`](Self::get_segment) returns `Ok((ptr, len))`, `ptr` must be valid for
+///   reads of `len as usize * BYTES_PER_WORD` initialized bytes (at most `isize::MAX` bytes) for
+///   the lifetime of `&self`, and those bytes must not be mutated while `&self` is borrowed.
+/// - Unless the `unaligned` crate feature is enabled, `ptr` must be aligned to `BYTES_PER_WORD`.
+/// - [`check_offset`](Self::check_offset) and [`contains_interval`](Self::contains_interval) must
+///   ensure that any pointer dereferenced while reading from `self` stays within a valid segment
+///   returned by `get_segment` (an arena whose contents are guaranteed well-formed, such as a
+///   [`BuilderArena`], may omit redundant runtime checks when reading from a valid wire pointer).
 pub unsafe trait ReaderArena {
     // return pointer to start of segment, and number of words in that segment
     fn get_segment(&self, id: u32) -> Result<(*const u8, u32)>;
@@ -249,6 +259,14 @@ struct BuilderSegmentArray {
 
 #[cfg(not(feature = "alloc"))]
 impl BuilderSegmentArray {
+    fn get(&self, index: usize) -> Option<&BuilderSegment> {
+        if index == 0 {
+            self.segment.as_ref()
+        } else {
+            None
+        }
+    }
+
     fn iter(&self) -> core::option::Iter<'_, BuilderSegment> {
         self.segment.iter()
     }
@@ -389,7 +407,10 @@ where
     A: Allocator,
 {
     fn get_segment(&self, id: u32) -> Result<(*const u8, u32)> {
-        let seg = &self.inner.segments[id as usize];
+        let seg = usize::try_from(id)
+            .ok()
+            .and_then(|idx| self.inner.segments.get(idx))
+            .ok_or_else(|| Error::from_kind(ErrorKind::InvalidSegmentId(id)))?;
         Ok((seg.ptr.as_ptr(), seg.allocated))
     }
 
