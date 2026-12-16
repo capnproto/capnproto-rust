@@ -457,6 +457,33 @@ impl<VatId> crate::task_set::TaskReaper<capnp::Error> for ConnectionErrorHandler
     }
 }
 
+fn drop_disconnect_items<T>(
+    items: Vec<T>,
+    first_panic: &mut Option<Box<dyn std::any::Any + Send>>,
+) {
+    // Keep the iterator outside the unwind boundary so a retry starts with the
+    // first item whose destructor has not run.
+    let mut items = items.into_iter();
+    loop {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            for item in &mut items {
+                drop(item);
+            }
+        })) {
+            Ok(()) => return,
+            Err(panic) if first_panic.is_none() => *first_panic = Some(panic),
+            Err(panic) => {
+                if let Err(panic) =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(panic)))
+                {
+                    // Dropping the nested payload could panic again.
+                    mem::forget(panic);
+                }
+            }
+        }
+    }
+}
+
 pub struct ConnectionState<VatId>
 where
     VatId: 'static,
@@ -595,10 +622,11 @@ impl<VatId> ConnectionState<VatId> {
         }
         *self.embargoes.borrow_mut() = ExportTable::new();
 
-        drop(pipelines_to_release);
-        drop(clients_to_release);
-        drop(resolve_ops_to_release);
-        drop(redirects_to_release);
+        let mut first_panic = None;
+        drop_disconnect_items(pipelines_to_release, &mut first_panic);
+        drop_disconnect_items(clients_to_release, &mut first_panic);
+        drop_disconnect_items(resolve_ops_to_release, &mut first_panic);
+        drop_disconnect_items(redirects_to_release, &mut first_panic);
 
         let mut message = connection.new_outgoing_message(100); // TODO estimate size
         {
@@ -628,6 +656,9 @@ impl<VatId> ConnectionState<VatId> {
             unreachable!()
         };
         let _ = fulfiller.send(Promise::from_future(shutdown_promise));
+        if let Some(panic) = first_panic {
+            std::panic::resume_unwind(panic);
+        }
     }
 
     // Transform a future into a promise that gets executed even if it is never polled.
@@ -3862,17 +3893,15 @@ mod disconnect_tests {
         assert_eq!(error.extra(), extra);
     }
 
-    struct DisconnectOnDrop(Weak<ConnectionState<Side>>);
-    impl Drop for DisconnectOnDrop {
+    struct DropAction(Box<dyn Fn()>);
+    impl Drop for DropAction {
         fn drop(&mut self) {
-            let state = self.0.upgrade().unwrap();
-            assert!(state.new_outgoing_message(0).is_err());
-            state.disconnect(Error::disconnected("reentrant".into()));
+            (self.0)();
         }
     }
 
     #[derive(Clone)]
-    struct Server(Rc<DisconnectOnDrop>);
+    struct Server(Rc<DropAction>);
     impl capnp::capability::Server for Server {
         fn dispatch_call(
             self,
@@ -3888,21 +3917,131 @@ mod disconnect_tests {
         }
     }
 
-    #[test]
-    fn reentrant_disconnect_from_export_drop() {
-        let (_tasks, state) = new_connection_state();
-        let hook: Box<dyn ClientHook> = Box::new(local::Client::new(Server(Rc::new(
-            DisconnectOnDrop(Rc::downgrade(&state)),
-        ))));
+    fn export_on_drop(state: &ConnectionState<Side>, action: impl Fn() + 'static) {
+        let server = Server(Rc::new(DropAction(Box::new(action))));
+        let hook: Box<dyn ClientHook> = Box::new(local::Client::new(server));
         let ptr = hook.get_ptr();
         let export_id = state.exports.borrow_mut().push(Export::new(hook));
         state.exports_by_cap.borrow_mut().insert(ptr, export_id);
+    }
+
+    #[test]
+    fn reentrant_disconnect_from_export_drop() {
+        let (_tasks, state) = new_connection_state();
+        let weak = Rc::downgrade(&state);
+        export_on_drop(&state, move || {
+            let state = weak.upgrade().unwrap();
+            assert!(state.new_outgoing_message(0).is_err());
+            state.disconnect(Error::disconnected("reentrant".into()));
+        });
 
         state.disconnect(Error::disconnected("first".into()));
 
         let error = state.connection.borrow().as_ref().err().unwrap().clone();
         assert_disconnected_with(error, "first");
         assert!(state.exports_by_cap.borrow().is_empty());
+    }
+
+    #[cfg(panic = "unwind")]
+    fn check_destructor_panic(multiple: bool) {
+        struct FirstPanic(&'static str);
+
+        let (_tasks, state) = new_connection_state();
+        let (tx, mut completion) = oneshot::channel();
+        state.disconnect_fulfiller.replace(Some(tx));
+
+        export_on_drop(&state, || {
+            std::panic::panic_any(FirstPanic("first destructor"))
+        });
+        let secondary_payload_drops = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        if multiple {
+            struct PanickingPayload(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+            impl Drop for PanickingPayload {
+                fn drop(&mut self) {
+                    self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    panic!("secondary payload destructor");
+                }
+            }
+            let payload_drops = secondary_payload_drops.clone();
+            export_on_drop(&state, move || {
+                std::panic::panic_any(PanickingPayload(payload_drops.clone()))
+            });
+        }
+        let drops = Rc::new(Cell::new(0));
+        let observed = drops.clone();
+        export_on_drop(&state, move || observed.set(observed.get() + 1));
+
+        let resolve_drops = Rc::new(Cell::new(0));
+        if multiple {
+            for index in 0..2 {
+                let observed = resolve_drops.clone();
+                let on_drop = DropAction(Box::new(move || {
+                    observed.set(observed.get() + 1);
+                    assert_ne!(index, 0, "resolve destructor");
+                }));
+                let mut export = Export::new(broken::new_cap(Error::failed("unused".into())));
+                export.resolve_op = Promise::from_future(async move {
+                    let _on_drop = on_drop;
+                    future::pending::<Result<(), Error>>().await
+                });
+                state.exports.borrow_mut().push(export);
+            }
+        }
+
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            state.disconnect(Error::disconnected("first".into()));
+        }))
+        .unwrap_err();
+        assert_eq!(
+            panic.downcast_ref::<FirstPanic>().map(|panic| panic.0),
+            Some("first destructor")
+        );
+        assert_eq!(drops.get(), 1);
+        assert_eq!(resolve_drops.get(), usize::from(multiple) * 2);
+        assert_eq!(
+            secondary_payload_drops.load(std::sync::atomic::Ordering::SeqCst),
+            usize::from(multiple)
+        );
+        state.disconnect(Error::disconnected("repeated".into()));
+        assert_eq!(drops.get(), 1);
+        let error = state.connection.borrow().as_ref().err().unwrap().clone();
+        assert_disconnected_with(error, "first");
+        let notified = completion.try_recv().unwrap().is_some();
+        let cached = state.disconnect_promise.borrow().is_some();
+        assert!(notified && cached, "notified={notified}, cached={cached}");
+    }
+
+    #[cfg(panic = "unwind")]
+    #[test]
+    fn destructor_panic_does_not_skip_exports_or_disconnect_completion() {
+        check_destructor_panic(false);
+    }
+
+    #[cfg(panic = "unwind")]
+    #[test]
+    fn multiple_destructor_panics_preserve_first_cause() {
+        // A second panic during unwinding aborts the process. Keep the harness alive.
+        const CHILD: &str = "CAPNP_RPC_DISCONNECT_PANIC_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            check_destructor_panic(true);
+            eprintln!("disconnect checks passed");
+            return;
+        }
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "rpc::disconnect_tests::multiple_destructor_panics_preserve_first_cause",
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success() && stderr.contains("disconnect checks passed"),
+            "child exited with {}: {stderr}",
+            output.status
+        );
     }
 
     #[test]
