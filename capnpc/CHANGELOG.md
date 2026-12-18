@@ -1,3 +1,7 @@
+## v0.28.4
+- Fix code generation for some tricky nestings of groups, unions, and enums inside of
+  generic structs.
+
 ## v0.28.3
 - Add `foo_request_with_size_hint()` generated methods.
 
