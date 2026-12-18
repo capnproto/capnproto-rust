@@ -27,7 +27,9 @@ use capnp::Error;
 use capnp::schema_capnp;
 
 use self::FormattedText::{BlankLine, Branch, Indent, Line};
-use crate::codegen_types::{Leaf, RustNodeInfo, RustTypeInfo, TypeParameterTexts, do_branding};
+use crate::codegen_types::{
+    Leaf, RustNodeInfo, RustTypeInfo, TypeParameterTexts, TypeRenderer, do_branding,
+};
 use crate::convert_io_err;
 use crate::pointer_constants::generate_pointer_constant;
 
@@ -672,25 +674,6 @@ fn prim_default(value: &schema_capnp::value::Reader) -> ::capnp::Result<Option<S
     }
 }
 
-// Gets the full list ordered of generic parameters for a node. Outer scopes come first.
-fn get_params(ctx: &GeneratorContext, mut node_id: u64) -> ::capnp::Result<Vec<String>> {
-    let mut result = Vec::new();
-
-    while node_id != 0 {
-        let node = ctx.node_map[&node_id];
-        let parameters = node.get_parameters()?;
-
-        for parameter in parameters.into_iter().rev() {
-            result.push(parameter.get_name()?.to_str()?.into());
-        }
-
-        node_id = node.get_scope_id();
-    }
-
-    result.reverse();
-    Ok(result)
-}
-
 //
 // Returns (type, getter body, default_decl)
 //
@@ -700,48 +683,34 @@ pub fn getter_text(
     is_reader: bool,
     is_fn: bool,
 ) -> ::capnp::Result<(String, FormattedText, Option<FormattedText>)> {
+    render_getter(&mut TypeRenderer::new(ctx), field, is_reader, is_fn)
+}
+
+fn render_getter(
+    types: &mut TypeRenderer,
+    field: &schema_capnp::field::Reader,
+    is_reader: bool,
+    is_fn: bool,
+) -> ::capnp::Result<(String, FormattedText, Option<FormattedText>)> {
     use capnp::schema_capnp::*;
+    let ctx = types.ctx;
+    let (module, member) = if is_reader {
+        (Leaf::Reader("'a"), "reader")
+    } else {
+        (Leaf::Builder("'a"), "builder")
+    };
 
     match field.which()? {
         field::Group(group) => {
-            let params = get_params(ctx, group.get_type_id())?;
-            let params_string = if params.is_empty() {
-                "".to_string()
-            } else {
-                format!(",{}", params.join(","))
-            };
-
-            let the_mod = ctx.get_qualified_module(group.get_type_id());
-
-            let mut result_type = if is_reader {
-                format!("{the_mod}::Reader<'a{params_string}>")
-            } else {
-                format!("{the_mod}::Builder<'a{params_string}>")
-            };
-
+            let mut result_type = types.group_type(group.get_type_id(), module)?;
             if is_fn {
                 result_type = format!("-> {result_type}");
             }
-
-            let getter_code = if is_reader {
-                line("self.reader.into()")
-            } else {
-                line("self.builder.into()")
-            };
-
-            Ok((result_type, getter_code, None))
+            Ok((result_type, Line(format!("self.{member}.into()")), None))
         }
         field::Slot(reg_field) => {
             let mut default_decl = None;
             let offset = reg_field.get_offset() as usize;
-            let module_string = if is_reader { "Reader" } else { "Builder" };
-            let module = if is_reader {
-                Leaf::Reader("'a")
-            } else {
-                Leaf::Builder("'a")
-            };
-            let member = camel_to_snake_case(module_string);
-
             fn primitive_case<T: PartialEq + ::std::fmt::Display>(
                 typ: &str,
                 member: &str,
@@ -757,7 +726,12 @@ pub fn getter_text(
             }
 
             let raw_type = reg_field.get_type()?;
-            let inner_type = raw_type.type_string(ctx, module)?;
+            let leaf = if matches!(raw_type.which()?, type_::Interface(_)) {
+                Leaf::Client
+            } else {
+                module
+            };
+            let inner_type = types.type_string(raw_type, leaf)?;
             let default_value = reg_field.get_default_value()?;
             let default = default_value.which()?;
             let default_name = format!(
@@ -778,14 +752,6 @@ pub fn getter_text(
                     fmt!(ctx, "::core::result::Result<{typ},{capnp}::NotInSchema>"),
                 ),
                 type_::AnyPointer(_) if !raw_type.is_parameter()? => (false, typ.clone()),
-                type_::Interface(_) => (
-                    true,
-                    fmt!(
-                        ctx,
-                        "{capnp}::Result<{}>",
-                        raw_type.type_string(ctx, Leaf::Client)?
-                    ),
-                ),
                 _ if raw_type.is_prim()? => (false, typ.clone()),
                 _ => (true, fmt!(ctx, "{capnp}::Result<{typ}>")),
             };
@@ -813,25 +779,19 @@ pub fn getter_text(
                         format!("self.{member}.get_bool_field({offset})")
                     }
                 }
-                (type_::Int8(()), value::Int8(i)) => primitive_case(&typ, &member, offset, i, 0),
-                (type_::Int16(()), value::Int16(i)) => primitive_case(&typ, &member, offset, i, 0),
-                (type_::Int32(()), value::Int32(i)) => primitive_case(&typ, &member, offset, i, 0),
-                (type_::Int64(()), value::Int64(i)) => primitive_case(&typ, &member, offset, i, 0),
-                (type_::Uint8(()), value::Uint8(i)) => primitive_case(&typ, &member, offset, i, 0),
-                (type_::Uint16(()), value::Uint16(i)) => {
-                    primitive_case(&typ, &member, offset, i, 0)
-                }
-                (type_::Uint32(()), value::Uint32(i)) => {
-                    primitive_case(&typ, &member, offset, i, 0)
-                }
-                (type_::Uint64(()), value::Uint64(i)) => {
-                    primitive_case(&typ, &member, offset, i, 0)
-                }
+                (type_::Int8(()), value::Int8(i)) => primitive_case(&typ, member, offset, i, 0),
+                (type_::Int16(()), value::Int16(i)) => primitive_case(&typ, member, offset, i, 0),
+                (type_::Int32(()), value::Int32(i)) => primitive_case(&typ, member, offset, i, 0),
+                (type_::Int64(()), value::Int64(i)) => primitive_case(&typ, member, offset, i, 0),
+                (type_::Uint8(()), value::Uint8(i)) => primitive_case(&typ, member, offset, i, 0),
+                (type_::Uint16(()), value::Uint16(i)) => primitive_case(&typ, member, offset, i, 0),
+                (type_::Uint32(()), value::Uint32(i)) => primitive_case(&typ, member, offset, i, 0),
+                (type_::Uint64(()), value::Uint64(i)) => primitive_case(&typ, member, offset, i, 0),
                 (type_::Float32(()), value::Float32(f)) => {
-                    primitive_case(&typ, &member, offset, f.to_bits(), 0)
+                    primitive_case(&typ, member, offset, f.to_bits(), 0)
                 }
                 (type_::Float64(()), value::Float64(f)) => {
-                    primitive_case(&typ, &member, offset, f.to_bits(), 0)
+                    primitive_case(&typ, member, offset, f.to_bits(), 0)
                 }
                 (type_::Enum(_), value::Enum(d)) => {
                     if d == 0 {
@@ -884,6 +844,7 @@ pub fn getter_text(
                 }
                 (type_::AnyPointer(_), value::AnyPointer(_)) => {
                     if !raw_type.is_parameter()? {
+                        let module_string = if is_reader { "Reader" } else { "Builder" };
                         fmt!(
                             ctx,
                             "{capnp}::any_pointer::{module_string}::new(self.{member}.get_pointer_field({offset}))"
@@ -1063,15 +1024,6 @@ fn generate_setter(
         .which()?
     {
         field::Group(group) => {
-            let params = get_params(ctx, group.get_type_id())?;
-            let params_string = if params.is_empty() {
-                "".to_string()
-            } else {
-                format!(",{}", params.join(","))
-            };
-
-            let the_mod = ctx.get_qualified_module(group.get_type_id());
-
             initter_interior.push(zero_fields_of_group(
                 ctx,
                 group.get_type_id(),
@@ -1080,7 +1032,9 @@ fn generate_setter(
 
             initter_interior.push(line("self.builder.into()"));
 
-            (None, Some(format!("{the_mod}::Builder<'a{params_string}>")))
+            let builder =
+                TypeRenderer::new(ctx).group_type(group.get_type_id(), Leaf::Builder("'a"))?;
+            (None, Some(builder))
         }
         field::Slot(reg_field) => {
             let offset = reg_field.get_offset() as usize;
@@ -1295,262 +1249,131 @@ fn generate_setter(
     Ok(Branch(result))
 }
 
-fn used_params_of_group(
-    ctx: &GeneratorContext,
-    group_id: u64,
-    used_params: &mut HashSet<String>,
-) -> capnp::Result<()> {
-    let node = ctx.node_map[&group_id];
-    match node.which()? {
-        schema_capnp::node::Struct(st) => {
-            for field in st.get_fields()? {
-                match field.which()? {
-                    schema_capnp::field::Group(group) => {
-                        used_params_of_group(ctx, group.get_type_id(), used_params)?;
-                    }
-                    schema_capnp::field::Slot(slot) => {
-                        used_params_of_type(ctx, slot.get_type()?, used_params)?;
-                    }
-                }
-            }
-            Ok(())
-        }
-        _ => Err(Error::failed("not a group".to_string())),
-    }
+struct Union {
+    reexports: FormattedText,
+    types: FormattedText,
+    reader_getter: FormattedText,
+    builder_getter: FormattedText,
+    defaults: Vec<FormattedText>,
 }
 
-fn used_params_of_type(
-    ctx: &GeneratorContext,
-    ty: schema_capnp::type_::Reader,
-    used_params: &mut HashSet<String>,
-) -> capnp::Result<()> {
-    use capnp::schema_capnp::type_;
-    match ty.which()? {
-        type_::List(ls) => {
-            used_params_of_type(ctx, ls.get_element_type()?, used_params)?;
-        }
-        type_::Enum(e) => {
-            used_params_of_brand(ctx, e.get_brand()?, used_params)?;
-        }
-        type_::Struct(s) => {
-            used_params_of_brand(ctx, s.get_brand()?, used_params)?;
-        }
-        type_::Interface(i) => {
-            used_params_of_brand(ctx, i.get_brand()?, used_params)?;
-        }
-
-        type_::AnyPointer(ap) => {
-            if let type_::any_pointer::Parameter(def) = ap.which()? {
-                let the_struct = &ctx.node_map[&def.get_scope_id()];
-                let parameters = the_struct.get_parameters()?;
-                let parameter = parameters.get(u32::from(def.get_parameter_index()));
-                let parameter_name = parameter.get_name()?.to_str()?;
-                used_params.insert(parameter_name.to_string());
-            }
-        }
-        _ => (),
-    }
-    Ok(())
-}
-
-// We need `used_params_of_*` to work around the fact that Rust does not allow
-// typedefs with unused type parameters.
-fn used_params_of_brand(
-    ctx: &GeneratorContext,
-    brand: schema_capnp::brand::Reader,
-    used_params: &mut HashSet<String>,
-) -> capnp::Result<()> {
-    use schema_capnp::brand;
-    for scope in brand.get_scopes()? {
-        match scope.which()? {
-            brand::scope::Inherit(()) => {
-                let scope_id = scope.get_scope_id();
-                for param in ctx.node_map[&scope_id].get_parameters()? {
-                    used_params.insert(param.get_name()?.to_string()?);
-                }
-            }
-            brand::scope::Bind(bindings_list) => {
-                for binding in bindings_list? {
-                    match binding.which()? {
-                        brand::binding::Unbound(()) => (),
-                        brand::binding::Type(t) => {
-                            used_params_of_type(ctx, t?, used_params)?;
-                        }
-                    }
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-fn filter_used_params(params: &TypeParameterTexts, used_params: &HashSet<String>) -> String {
-    params
-        .expanded_list
-        .iter()
-        .filter(|s| used_params.contains(*s))
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-fn get_ty_params_of_brand(
-    ctx: &GeneratorContext,
-    brand: schema_capnp::brand::Reader,
-    params: &TypeParameterTexts,
-) -> ::capnp::Result<String> {
-    let mut used_params = HashSet::new();
-    used_params_of_brand(ctx, brand, &mut used_params)?;
-    Ok(filter_used_params(params, &used_params))
-}
-
-// return (the 'Which' enum, the 'which()' accessor, typedef, default_decls)
 fn generate_union(
     ctx: &GeneratorContext,
     discriminant_offset: u32,
     fields: &[schema_capnp::field::Reader],
-    is_reader: bool,
     params: &TypeParameterTexts,
-) -> ::capnp::Result<(
-    FormattedText,
-    FormattedText,
-    FormattedText,
-    Vec<FormattedText>,
-)> {
-    use capnp::schema_capnp::*;
+) -> capnp::Result<Union> {
+    use capnp::schema_capnp::{field, type_};
 
-    fn new_ty_param(ty_params: &mut Vec<String>) -> String {
-        let result = format!("A{}", ty_params.len());
-        ty_params.push(result.clone());
-        result
-    }
+    let mut names = Vec::new();
+    let mut variants = Vec::new();
+    let mut defaults = Vec::new();
+    let mut reader_arms = Vec::new();
+    let mut builder_arms = Vec::new();
 
-    let mut getter_interior = Vec::new();
-    let mut interior = Vec::new();
-    let mut enum_interior = Vec::new();
-    let mut default_decls = Vec::new();
-
-    let mut ty_params = Vec::new();
-    let mut ty_args = Vec::new();
-
-    let mut used_params: HashSet<String> = HashSet::new();
-
-    let doffset = discriminant_offset as usize;
+    // Which is shared by readers and builders. Give it a type parameter for
+    // each payload that depends on the message lifetime or a schema parameter.
+    let mut type_params = Vec::new();
+    let mut reader_args = Vec::new();
+    let mut builder_args = Vec::new();
+    let mut used_params = HashSet::new();
+    let mut needs_lifetime = false;
 
     for field in fields {
-        let dvalue = field.get_discriminant_value() as usize;
-
-        let field_name = get_field_name(*field)?;
-        let enumerant_name = capitalize_first_letter(field_name);
-
-        let (ty, get, maybe_default_decl) = getter_text(ctx, field, is_reader, false)?;
-        if let Some(default_decl) = maybe_default_decl {
-            default_decls.push(default_decl)
-        }
-
-        getter_interior.push(Branch(vec![
-            Line(format!("{dvalue} => {{")),
-            indent(Line(format!(
-                "::core::result::Result::Ok({}(",
-                enumerant_name.clone()
-            ))),
-            indent(indent(get)),
-            indent(line("))")),
-            line("}"),
-        ]));
-
-        let ty1 = match field.which() {
-            Ok(field::Group(group)) => {
-                used_params_of_group(ctx, group.get_type_id(), &mut used_params)?;
-                ty_args.push(ty);
-                new_ty_param(&mut ty_params)
-            }
-            Ok(field::Slot(reg_field)) => {
-                let fty = reg_field.get_type()?;
-                used_params_of_type(ctx, fty, &mut used_params)?;
-                match fty.which() {
-                    Ok(
-                        type_::Text(())
-                        | type_::Data(())
-                        | type_::List(_)
-                        | type_::Struct(_)
-                        | type_::AnyPointer(_),
-                    ) => {
-                        ty_args.push(ty);
-                        new_ty_param(&mut ty_params)
-                    }
-                    Ok(type_::Interface(_)) => ty,
-                    _ => ty,
-                }
-            }
-            _ => ty,
+        let name = capitalize_first_letter(get_field_name(*field)?);
+        let discriminant = field.get_discriminant_value();
+        let arm = |get| {
+            Branch(vec![
+                Line(format!("{discriminant} => {{")),
+                indent(Line(format!("::core::result::Result::Ok({name}("))),
+                indent(indent(get)),
+                indent(line("))")),
+                line("}"),
+            ])
         };
 
-        enum_interior.push(Line(format!("{enumerant_name}({ty1}),")));
+        let mut types = TypeRenderer::new(ctx);
+        let (reader_type, read, default) = render_getter(&mut types, field, true, false)?;
+        let (builder_type, build, _) = render_getter(&mut types, field, false, false)?;
+        defaults.extend(default);
+        reader_arms.push(arm(read));
+        builder_arms.push(arm(build));
+
+        let borrows_message = match field.which()? {
+            field::Group(_) => true,
+            field::Slot(slot) => {
+                let typ = slot.get_type()?;
+                typ.is_pointer()? && !matches!(typ.which()?, type_::Interface(_))
+            }
+        };
+        let payload = if borrows_message || !types.used_params.is_empty() {
+            needs_lifetime |= borrows_message;
+            used_params.extend(types.used_params);
+            let param = format!("A{}", type_params.len());
+            type_params.push(param.clone());
+            reader_args.push(reader_type);
+            builder_args.push(builder_type);
+            param
+        } else {
+            reader_type
+        };
+        variants.push(Line(format!("{name}({payload}),")));
+        names.push(name);
     }
 
-    let enum_name = format!(
-        "Which{}",
-        if !ty_params.is_empty() {
-            format!("<{}>", ty_params.join(","))
+    let params = params.used_by(&used_params);
+    let alias_params = if needs_lifetime {
+        format!("<'a,{params}>")
+    } else if params.is_empty() {
+        String::new()
+    } else {
+        format!("<{params}>")
+    };
+
+    let which = |args: &[String]| {
+        if args.is_empty() {
+            "Which".to_owned()
         } else {
-            "".to_string()
+            format!("Which<{}>", args.join(","))
         }
-    );
-
-    getter_interior.push(Line(fmt!(
-        ctx,
-        "x => ::core::result::Result::Err({capnp}::NotInSchema(x))"
-    )));
-
-    interior.push(Branch(vec![
-        Line(format!("pub enum {enum_name} {{")),
-        indent(enum_interior),
-        line("}"),
-    ]));
-
-    let result = Branch(interior);
-
-    let field_name = if is_reader { "reader" } else { "builder" };
-
-    let concrete_type = format!(
-        "Which{}{}",
-        if is_reader { "Reader" } else { "Builder" },
-        if !ty_params.is_empty() {
-            format!("<'a,{}>", filter_used_params(params, &used_params))
-        } else {
-            "".to_string()
-        }
-    );
-
-    let typedef = Line(format!(
-        "pub type {concrete_type} = Which{};",
-        if !ty_args.is_empty() {
-            format!("<{}>", ty_args.join(","))
-        } else {
-            "".to_string()
-        }
-    ));
-
-    let getter_result = Branch(vec![
-        line("#[inline]"),
-        Line(fmt!(
+    };
+    let reader = format!("WhichReader{alias_params}");
+    let builder = format!("WhichBuilder{alias_params}");
+    let getter = |member, alias, mut arms: Vec<FormattedText>| {
+        arms.push(Line(fmt!(
             ctx,
-            "pub fn which(self) -> ::core::result::Result<{concrete_type}, {capnp}::NotInSchema> {{"
-        )),
-        indent(vec![
-            Line(format!(
-                "match self.{field_name}.get_data_field::<u16>({doffset}) {{"
+            "x => ::core::result::Result::Err({capnp}::NotInSchema(x))"
+        )));
+        Branch(vec![
+            line("#[inline]"),
+            Line(fmt!(
+                ctx,
+                "pub fn which(self) -> ::core::result::Result<{alias}, {capnp}::NotInSchema> {{"
             )),
-            indent(getter_interior),
+            indent(vec![
+                Line(format!(
+                    "match self.{member}.get_data_field::<u16>({discriminant_offset}) {{"
+                )),
+                indent(arms),
+                line("}"),
+            ]),
             line("}"),
+        ])
+    };
+
+    Ok(Union {
+        reexports: Line(format!("pub use self::Which::{{{}}};", names.join(","))),
+        types: Branch(vec![
+            Line(format!("pub enum {} {{", which(&type_params))),
+            indent(variants),
+            line("}"),
+            Line(format!("pub type {reader} = {};", which(&reader_args))),
+            Line(format!("pub type {builder} = {};", which(&builder_args))),
         ]),
-        line("}"),
-    ]);
-
-    // TODO set_which() for builders?
-
-    Ok((result, getter_result, typedef, default_decls))
+        reader_getter: getter("reader", &reader, reader_arms),
+        builder_getter: getter("builder", &builder, builder_arms),
+        defaults,
+    })
 }
 
 fn generate_haser(
@@ -1614,20 +1437,12 @@ fn generate_pipeline_getter(
 
     match field.which()? {
         field::Group(group) => {
-            let params = get_params(ctx, group.get_type_id())?;
-            let params_string = if params.is_empty() {
-                "".to_string()
-            } else {
-                format!("<{}>", params.join(","))
-            };
-
-            let the_mod = ctx.get_qualified_module(group.get_type_id());
+            let pipeline =
+                TypeRenderer::new(ctx).group_type(group.get_type_id(), Leaf::Pipeline)?;
             Ok(Branch(vec![
                 Line(format!(
-                    "pub fn get_{}(&self) -> {}::Pipeline{} {{",
-                    camel_to_snake_case(name),
-                    the_mod,
-                    params_string
+                    "pub fn get_{}(&self) -> {pipeline} {{",
+                    camel_to_snake_case(name)
                 )),
                 indent(Line(fmt!(
                     ctx,
@@ -1673,45 +1488,22 @@ fn generate_pipeline_getter(
 
 fn generate_get_field_types(
     ctx: &GeneratorContext,
-    node_reader: schema_capnp::node::Reader,
+    st: schema_capnp::node::struct_::Reader,
+    params: &TypeParameterTexts,
 ) -> ::capnp::Result<FormattedText> {
     use capnp::schema_capnp::field;
-    let st = match node_reader.which()? {
-        schema_capnp::node::Struct(st) => st,
-        _ => return Err(Error::failed("not a struct".into())),
-    };
     let mut branches = vec![];
     for (index, field) in st.get_fields()?.iter().enumerate() {
-        match field.which()? {
-            field::Slot(slot) => {
-                let raw_type = slot.get_type()?;
-                let typ = raw_type.type_string(ctx, Leaf::Owned)?;
-                branches.push(Line(fmt!(
-                    ctx,
-                    "{} => <{} as {capnp}::introspect::Introspect>::introspect(),",
-                    index,
-                    typ
-                )));
-            }
+        let typ = match field.which()? {
+            field::Slot(slot) => slot.get_type()?.type_string(ctx, Leaf::Owned)?,
             field::Group(group) => {
-                let params = get_params(ctx, group.get_type_id())?;
-                let params_string = if params.is_empty() {
-                    "".to_string()
-                } else {
-                    format!("<{}>", params.join(","))
-                };
-
-                let the_mod = ctx.get_qualified_module(group.get_type_id());
-
-                let typ = format!("{the_mod}::Owned{params_string}");
-                branches.push(Line(fmt!(
-                    ctx,
-                    "{} => <{} as {capnp}::introspect::Introspect>::introspect(),",
-                    index,
-                    typ
-                )));
+                TypeRenderer::new(ctx).group_type(group.get_type_id(), Leaf::Owned)?
             }
-        }
+        };
+        branches.push(Line(fmt!(
+            ctx,
+            "{index} => <{typ} as {capnp}::introspect::Introspect>::introspect(),"
+        )));
     }
     let body = if branches.is_empty() {
         Line(fmt!(
@@ -1729,7 +1521,6 @@ fn generate_get_field_types(
             Line("}".into()),
         ])
     };
-    let params = node_reader.parameters_texts(ctx);
     Ok(Branch(vec![
         Line(fmt!(
             ctx,
@@ -1775,6 +1566,7 @@ fn annotation_branch(
 fn generate_get_annotation_types(
     ctx: &GeneratorContext,
     node_reader: schema_capnp::node::Reader,
+    params: &TypeParameterTexts,
 ) -> ::capnp::Result<FormattedText> {
     use capnp::schema_capnp::node;
 
@@ -1829,7 +1621,6 @@ fn generate_get_annotation_types(
         ])
     };
 
-    let params = node_reader.parameters_texts(ctx);
     Ok(Branch(vec![
         Line(fmt!(
             ctx,
@@ -1944,8 +1735,7 @@ fn generate_node(
             if is_generic {
                 output.push(Line(format!(
                     "pub mod {} {{ /* {} */",
-                    node_name,
-                    params.expanded_list.join(",")
+                    node_name, params.params
                 )));
             } else {
                 output.push(Line(format!("pub mod {node_name} {{")));
@@ -1963,7 +1753,6 @@ fn generate_node(
 
             let data_size = struct_reader.get_data_word_count();
             let pointer_size = struct_reader.get_pointer_count();
-            let discriminant_count = struct_reader.get_discriminant_count();
             let discriminant_offset = struct_reader.get_discriminant_offset();
 
             private_mod_interior.push(crate::pointer_constants::node_word_array_declaration(
@@ -1973,8 +1762,8 @@ fn generate_node(
                 crate::pointer_constants::WordArrayDeclarationOptions { pub_crate: true },
             )?);
 
-            private_mod_interior.push(generate_get_field_types(ctx, *node_reader)?);
-            private_mod_interior.push(generate_get_annotation_types(ctx, *node_reader)?);
+            private_mod_interior.push(generate_get_field_types(ctx, struct_reader, &params)?);
+            private_mod_interior.push(generate_get_annotation_types(ctx, *node_reader, &params)?);
 
             // `static` instead of `const` so that this has a fixed memory address
             // and we can check equality of `RawStructSchema` values by comparing pointers.
@@ -2066,30 +1855,14 @@ fn generate_node(
                 }
             }
 
-            if discriminant_count > 0 {
-                let (which_enums1, union_getter, typedef, mut default_decls) =
-                    generate_union(ctx, discriminant_offset, &union_fields, true, &params)?;
-                which_enums.push(which_enums1);
-                which_enums.push(typedef);
-                reader_members.push(union_getter);
-
-                private_mod_interior.append(&mut default_decls);
-
-                let (_, union_getter, typedef, _) =
-                    generate_union(ctx, discriminant_offset, &union_fields, false, &params)?;
-                which_enums.push(typedef);
-                builder_members.push(union_getter);
-
-                let mut reexports = String::new();
-                reexports.push_str("pub use self::Which::{");
-                let mut whichs = Vec::new();
-                for f in &union_fields {
-                    whichs.push(capitalize_first_letter(get_field_name(*f)?));
-                }
-                reexports.push_str(&whichs.join(","));
-                reexports.push_str("};");
-                preamble.push(Line(reexports));
+            if !union_fields.is_empty() {
+                let union = generate_union(ctx, discriminant_offset, &union_fields, &params)?;
+                preamble.push(union.reexports);
                 preamble.push(BlankLine);
+                which_enums.push(union.types);
+                reader_members.push(union.reader_getter);
+                builder_members.push(union.builder_getter);
+                private_mod_interior.extend(union.defaults);
             }
 
             let builder_struct_size = Branch(vec![
@@ -2385,6 +2158,20 @@ fn generate_node(
         node::Enum(enum_reader) => {
             let last_name = ctx.get_last_name(node_id)?;
             let name_as_mod = module_name(last_name);
+            // A Rust enum carries no bindings for its enclosing scopes. Use
+            // Cap'n Proto's unbound default for those annotation parameters.
+            let params = node_reader.parameters_texts(ctx);
+            let args = if params.expanded_list.is_empty() {
+                String::new()
+            } else {
+                let args =
+                    vec![fmt!(ctx, "{capnp}::any_pointer::Owned"); params.expanded_list.len()];
+                format!("::<{}>", args.join(","))
+            };
+            let schema = fmt!(
+                ctx,
+                "{capnp}::introspect::RawEnumSchema::new(&{name_as_mod}::ARENA, {name_as_mod}::get_annotation_types{args})"
+            );
             output.push(BlankLine);
 
             let mut members = Vec::new();
@@ -2416,14 +2203,14 @@ fn generate_node(
                     "impl {capnp}::introspect::Introspect for {last_name} {{"
                 )),
                 indent(Line(fmt!(ctx,
-                    "fn introspect() -> {capnp}::introspect::Type {{ {capnp}::introspect::TypeVariant::Enum({capnp}::introspect::RawEnumSchema::new(&{0}::ARENA, {0}::get_annotation_types)).into() }}", name_as_mod))),
+                    "fn introspect() -> {capnp}::introspect::Type {{ {capnp}::introspect::TypeVariant::Enum({schema}).into() }}"))),
                 Line("}".into()),
             ]));
 
             output.push(Branch(vec![
                 Line(fmt!(ctx,"impl ::core::convert::From<{last_name}> for {capnp}::dynamic_value::Reader<'_> {{")),
                 indent(Line(fmt!(ctx,
-                    "fn from(e: {last_name}) -> Self {{ {capnp}::dynamic_value::Enum::new(e.into(), {capnp}::introspect::RawEnumSchema::new(&{0}::ARENA, {0}::get_annotation_types).into()).into() }}", name_as_mod ))),
+                    "fn from(e: {last_name}) -> Self {{ {capnp}::dynamic_value::Enum::new(e.into(), {schema}.into()).into() }}"))),
                 Line("}".into())
             ]));
 
@@ -2475,7 +2262,7 @@ fn generate_node(
                         *node_reader,
                         crate::pointer_constants::WordArrayDeclarationOptions { pub_crate: true },
                     )?,
-                    generate_get_annotation_types(ctx, *node_reader)?,
+                    generate_get_annotation_types(ctx, *node_reader, &params)?,
                     Line(fmt!(ctx, "pub(crate) static ARENA: {capnp}::private::arena::GeneratedCodeArena = {capnp}::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);")),
                 ]),
                 Line("}".into()),
@@ -2488,7 +2275,6 @@ fn generate_node(
 
             let is_generic = node_reader.get_is_generic();
 
-            let names = &ctx.scope_map[&node_id];
             let mut client_impl_interior = Vec::new();
             let mut server_interior = Vec::new();
             let mut mod_interior = Vec::new();
@@ -2508,108 +2294,69 @@ fn generate_node(
             for (ordinal, method) in methods.into_iter().enumerate() {
                 let name = method.get_name()?.to_str()?;
 
-                let param_id = method.get_param_struct_type();
-                let param_node = &ctx.node_map[&param_id];
-                let (param_scopes, params_ty_params) = if param_node.get_scope_id() == 0 {
-                    let mut names = names.clone();
-                    let local_name = module_name(&format!("{name}Params"));
-                    nested_output.push(generate_node(ctx, param_id, &local_name)?);
-                    names.push(local_name);
-                    (names, params.params.clone())
-                } else {
-                    (
-                        ctx.scope_map[&param_node.get_id()].clone(),
-                        get_ty_params_of_brand(ctx, method.get_param_brand()?, &params)?,
-                    )
-                };
-                let param_type = do_branding(
-                    ctx,
-                    param_id,
-                    method.get_param_brand()?,
-                    Leaf::Owned,
-                    &param_scopes.join("::"),
-                )?;
-
-                let params_size_hint = params_size_hint(ctx, *param_node)?;
-
-                mod_interior.push(Line(fmt!(
-                    ctx,
-                    "pub type {}Params<{}> = {capnp}::capability::Params<{}>;",
-                    capitalize_first_letter(name),
-                    params_ty_params,
-                    param_type
-                )));
-
-                let result_id = method.get_result_struct_type();
-                let (request_type, new_call) = if result_id != STREAM_RESULT_ID {
-                    dispatch_arms.push(
-                        Line(fmt!(ctx,
-                                  "{ordinal} => {capnp}::capability::DispatchCallResult::new({capnp}::capability::Promise::from_future(<_T as Server{bracketed_params}>::{}(this, {capnp}::private::capability::internal_get_typed_params(params), {capnp}::private::capability::internal_get_typed_results(results))), false),",
-                                  module_name(name))));
-
-                    let result_node = &ctx.node_map[&result_id];
-                    let (result_scopes, results_ty_params) = if result_node.get_scope_id() == 0 {
-                        let mut names = names.clone();
-                        let local_name = module_name(&format!("{name}Results"));
-                        nested_output.push(generate_node(ctx, result_id, &local_name)?);
-                        names.push(local_name);
-                        (names, params.params.clone())
+                let method_name = module_name(name);
+                let mut method_struct = |id, brand, suffix| -> capnp::Result<_> {
+                    // Anonymous params and results live in the interface module.
+                    let module = if ctx.node_map[&id].get_scope_id() == 0 {
+                        let local_name = module_name(&format!("{name}{suffix}"));
+                        nested_output.push(generate_node(ctx, id, &local_name)?);
+                        format!("{}::{local_name}", ctx.get_qualified_module(node_id))
                     } else {
-                        (
-                            ctx.scope_map[&result_node.get_id()].clone(),
-                            get_ty_params_of_brand(ctx, method.get_result_brand()?, &params)?,
-                        )
+                        ctx.get_qualified_module(id)
                     };
-                    let result_type = do_branding(
-                        ctx,
-                        result_id,
-                        method.get_result_brand()?,
-                        Leaf::Owned,
-                        &result_scopes.join("::"),
-                    )?;
+                    let mut types = TypeRenderer::new(ctx);
+                    let ty = types.branded_type(id, brand, Leaf::Owned, &module)?;
+                    let alias = format!(
+                        "{}{suffix}<{}>",
+                        capitalize_first_letter(name),
+                        params.used_by(&types.used_params)
+                    );
                     mod_interior.push(Line(fmt!(
                         ctx,
-                        "pub type {}Results<{}> = {capnp}::capability::Results<{}>;",
-                        capitalize_first_letter(name),
-                        results_ty_params,
-                        result_type
+                        "pub type {alias} = {capnp}::capability::{suffix}<{ty}>;"
                     )));
-                    server_interior.push(
-                        Line(fmt!(ctx,
-                                  "fn {}(self: {capnp}::capability::Rc<Self>, _: {}Params<{}>, _: {}Results<{}>) -> impl ::core::future::Future<Output = Result<(), {capnp}::Error>> + 'static {{ ::core::future::ready(Err({capnp}::Error::unimplemented(\"method {}::Server::{} not implemented\".to_string()))) }}",
-                                  module_name(name),
-                                  capitalize_first_letter(name), params_ty_params,
-                                  capitalize_first_letter(name), results_ty_params,
-                                  node_name, module_name(name)
-                        )));
+                    Ok((ty, alias))
+                };
 
+                let param_id = method.get_param_struct_type();
+                let (param_type, param_alias) =
+                    method_struct(param_id, method.get_param_brand()?, "Params")?;
+                let params_size_hint = params_size_hint(ctx, ctx.node_map[&param_id])?;
+
+                let result_id = method.get_result_struct_type();
+                let streaming = result_id == STREAM_RESULT_ID;
+                let (request_type, new_call, result_arg, result_value) = if streaming {
+                    (
+                        fmt!(ctx, "{capnp}::capability::StreamingRequest<{param_type}>"),
+                        "new_streaming_call",
+                        String::new(),
+                        String::new(),
+                    )
+                } else {
+                    let (result_type, result_alias) =
+                        method_struct(result_id, method.get_result_brand()?, "Results")?;
                     (
                         fmt!(
                             ctx,
                             "{capnp}::capability::Request<{param_type},{result_type}>"
                         ),
                         "new_call",
-                    )
-                } else {
-                    // It's a streaming method.
-                    dispatch_arms.push(
-                        Line(fmt!(ctx,
-                                  "{ordinal} => {capnp}::capability::DispatchCallResult::new({capnp}::capability::Promise::from_future(<_T as Server{bracketed_params}>::{}(this, {capnp}::private::capability::internal_get_typed_params(params))), true),",
-
-                                  module_name(name))));
-
-                    server_interior.push(
-                        Line(fmt!(ctx,
-                                  "fn {}(self: {capnp}::capability::Rc<Self>, _: {}Params<{}>) -> impl ::core::future::Future<Output = Result<(), {capnp}::Error>> + 'static {{ ::core::future::ready(Err({capnp}::Error::unimplemented(\"method {}::Server::{} not implemented\".to_string()))) }}",
-                                  module_name(name),
-                                  capitalize_first_letter(name), params_ty_params,
-                                  node_name, module_name(name)
-                        )));
-                    (
-                        fmt!(ctx, "{capnp}::capability::StreamingRequest<{param_type}>"),
-                        "new_streaming_call",
+                        format!(", _: {result_alias}"),
+                        fmt!(
+                            ctx,
+                            ", {capnp}::private::capability::internal_get_typed_results(results)"
+                        ),
                     )
                 };
+
+                dispatch_arms.push(Line(fmt!(
+                    ctx,
+                    "{ordinal} => {capnp}::capability::DispatchCallResult::new({capnp}::capability::Promise::from_future(<_T as Server{bracketed_params}>::{method_name}(this, {capnp}::private::capability::internal_get_typed_params(params){result_value})), {streaming}),"
+                )));
+                server_interior.push(Line(fmt!(
+                    ctx,
+                    "fn {method_name}(self: {capnp}::capability::Rc<Self>, _: {param_alias}{result_arg}) -> impl ::core::future::Future<Output = Result<(), {capnp}::Error>> + 'static {{ ::core::future::ready(Err({capnp}::Error::unimplemented(\"method {node_name}::Server::{method_name} not implemented\".to_string()))) }}"
+                )));
 
                 let request = format!("{}_request", camel_to_snake_case(name));
                 client_impl_interior.extend([
@@ -2883,8 +2630,7 @@ fn generate_node(
             if is_generic {
                 output.push(Line(format!(
                     "pub mod {} {{ /* ({}) */",
-                    node_name,
-                    params.expanded_list.join(",")
+                    node_name, params.params
                 )));
             } else {
                 output.push(Line(format!("pub mod {node_name} {{")));

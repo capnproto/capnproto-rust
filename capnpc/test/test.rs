@@ -1006,6 +1006,50 @@ mod tests {
     }
 
     #[test]
+    fn test_generic_union_params() -> capnp::Result<()> {
+        use crate::test_capnp::test_generic_union_params::{self, Status, first, second, third};
+        use capnp::{data, text};
+
+        let mut message = message::Builder::new_default();
+        let mut root: test_generic_union_params::Builder<'_, data::Owned, text::Owned> =
+            message.init_root();
+        root.reborrow()
+            .get_first()
+            .init_details()
+            .set_value("hello")?;
+        let _: first::WhichBuilder<'_, data::Owned, text::Owned> =
+            root.reborrow().get_first().which()?;
+        let _: second::WhichBuilder<text::Owned> = root.reborrow().get_second().which()?;
+        root.reborrow().get_third().set_status(Status::Ready);
+        let _: third::WhichBuilder<'_> = root.reborrow().get_third().which()?;
+
+        let reader = root.into_reader();
+        let choice: first::WhichReader<'_, data::Owned, text::Owned> =
+            reader.get_first().which()?;
+        let first::Details(details) = choice else {
+            panic!("expected details");
+        };
+        assert_eq!("hello", details.get_value()?);
+        let _: second::WhichReader<text::Owned> = reader.get_second().which()?;
+        let choice: third::WhichReader<'_> = reader.get_third().which()?;
+        let third::Status(Ok(status)) = choice else {
+            panic!("expected status");
+        };
+        let capnp::dynamic_value::Reader::Enum(value) = status.into() else {
+            panic!("expected enum");
+        };
+        let annotations = value.get_enumerant()?.unwrap().get_annotations()?;
+        assert_eq!(
+            "ready",
+            annotations
+                .get(0)
+                .get_value()?
+                .downcast::<text::Reader<'_>>()
+        );
+        Ok(())
+    }
+
+    #[test]
     fn test_generics_groups() {
         use crate::test_capnp::{test_all_types, test_generics_groups};
         use capnp::primitive_list;

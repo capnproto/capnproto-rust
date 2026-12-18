@@ -22,7 +22,7 @@
 use crate::codegen::{GeneratorContext, fmt};
 use capnp::Error;
 use capnp::schema_capnp::{brand, node, type_};
-use std::collections::hash_map::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Copy, Clone, PartialEq)]
 pub enum Leaf {
@@ -52,16 +52,14 @@ impl ::std::fmt::Display for Leaf {
 }
 
 impl Leaf {
-    fn bare_name(&self) -> &'static str {
-        match *self {
-            Self::Reader(_) => "Reader",
-            Self::Builder(_) => "Builder",
-            Self::Owned => "Owned",
-            Self::Client => "Client",
-            Self::Server => "Server",
-            Self::ServerDispatch => "ServerDispatch",
-            Self::GetType => "get_type",
-            Self::Pipeline => "Pipeline",
+    fn with_args(self, args: &str) -> String {
+        if args.is_empty() {
+            return self.to_string();
+        }
+        match self {
+            Self::Reader(lt) => format!("Reader<{lt},{args}>"),
+            Self::Builder(lt) => format!("Builder<{lt},{args}>"),
+            _ => format!("{self}<{args}>"),
         }
     }
 }
@@ -76,6 +74,16 @@ pub struct TypeParameterTexts {
 }
 
 impl TypeParameterTexts {
+    // Alias parameters follow declaration order, regardless of the order of use.
+    pub(crate) fn used_by(&self, used_params: &HashSet<&str>) -> String {
+        self.expanded_list
+            .iter()
+            .map(String::as_str)
+            .filter(|name| used_params.contains(name))
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
     pub(crate) fn bracketed(&self) -> String {
         if self.params.is_empty() {
             String::new()
@@ -111,21 +119,15 @@ impl RustNodeInfo for node::Reader<'_> {
     fn parameters_texts(&self, ctx: &GeneratorContext) -> TypeParameterTexts {
         if self.get_is_generic() {
             let params = get_type_parameters(ctx, self.get_id());
-            let type_parameters = params
+            let type_parameters = params.join(",");
+            let bounds = params
                 .iter()
-                .map(|param| param.to_string())
-                .collect::<Vec<String>>()
-                .join(",");
-            let where_clause = "where ".to_string()
-                + &*(params
-                    .iter()
-                    .map(|param| fmt!(ctx, "{param}: {capnp}::traits::Owned + 'static"))
-                    .collect::<Vec<String>>()
-                    .join(", ")
-                    + " ");
-            let pipeline_where_clause = "where ".to_string() + &*(params.iter().map(|param| {
+                .map(|param| fmt!(ctx, "{param}: {capnp}::traits::Owned + 'static"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let pipeline_bounds = params.iter().map(|param| {
                 fmt!(ctx, "{param}: {capnp}::traits::Pipelined, <{param} as {capnp}::traits::Pipelined>::Pipeline: {capnp}::capability::FromTypelessPipeline")
-            }).collect::<Vec<String>>().join(", ") + " ");
+            }).collect::<Vec<_>>().join(", ");
             let phantom_data_type = if params.len() == 1 {
                 // omit parens to avoid linter error
                 format!("_phantom: ::core::marker::PhantomData<{type_parameters}>")
@@ -137,8 +139,8 @@ impl RustNodeInfo for node::Reader<'_> {
             TypeParameterTexts {
                 expanded_list: params,
                 params: type_parameters,
-                where_clause,
-                pipeline_where_clause,
+                where_clause: format!("where {bounds} "),
+                pipeline_where_clause: format!("where {pipeline_bounds} "),
                 phantom_data_type,
                 phantom_data_value,
             }
@@ -155,21 +157,28 @@ impl RustNodeInfo for node::Reader<'_> {
     }
 }
 
-impl RustTypeInfo for type_::Reader<'_> {
-    fn type_string(&self, ctx: &GeneratorContext, module: Leaf) -> Result<String, Error> {
-        let local_lifetime = match module {
-            Leaf::Reader(lt) => lt,
-            Leaf::Builder(lt) => lt,
-            _ => "",
-        };
+// Rust forbids unused type parameters on aliases. Record parameter references as
+// we render the right-hand side, including those nested in lists and brands.
+pub(crate) struct TypeRenderer<'a, 'b> {
+    pub(crate) ctx: &'a GeneratorContext<'b>,
+    pub(crate) used_params: HashSet<&'b str>,
+}
 
-        let lifetime_comma = if local_lifetime.is_empty() {
-            "".to_string()
-        } else {
-            format!("{local_lifetime},")
-        };
+impl<'a, 'b> TypeRenderer<'a, 'b> {
+    pub(crate) fn new(ctx: &'a GeneratorContext<'b>) -> Self {
+        Self {
+            ctx,
+            used_params: HashSet::new(),
+        }
+    }
 
-        match self.which()? {
+    pub(crate) fn type_string(
+        &mut self,
+        typ: type_::Reader,
+        module: Leaf,
+    ) -> capnp::Result<String> {
+        let ctx = self.ctx;
+        match typ.which()? {
             type_::Void(()) => Ok("()".to_string()),
             type_::Bool(()) => Ok("bool".to_string()),
             type_::Int8(()) => Ok("i8".to_string()),
@@ -184,69 +193,39 @@ impl RustTypeInfo for type_::Reader<'_> {
             type_::Float64(()) => Ok("f64".to_string()),
             type_::Text(()) => Ok(fmt!(ctx, "{capnp}::text::{module}")),
             type_::Data(()) => Ok(fmt!(ctx, "{capnp}::data::{module}")),
-            type_::Struct(st) => do_branding(
-                ctx,
+            type_::Struct(st) => self.branded_type(
                 st.get_type_id(),
                 st.get_brand()?,
                 module,
                 &ctx.get_qualified_module(st.get_type_id()),
             ),
-            type_::Interface(interface) => do_branding(
-                ctx,
+            type_::Interface(interface) => self.branded_type(
                 interface.get_type_id(),
                 interface.get_brand()?,
                 module,
                 &ctx.get_qualified_module(interface.get_type_id()),
             ),
-            type_::List(ot1) => {
-                let element_type = ot1.get_element_type()?;
-                match element_type.which()? {
-                    type_::Struct(_) => {
-                        let inner = element_type.type_string(ctx, Leaf::Owned)?;
-                        Ok(fmt!(
-                            ctx,
-                            "{capnp}::struct_list::{}<{lifetime_comma}{inner}>",
-                            module.bare_name()
-                        ))
-                    }
-                    type_::Enum(_) => {
-                        let inner = element_type.type_string(ctx, Leaf::Owned)?;
-                        Ok(fmt!(
-                            ctx,
-                            "{capnp}::enum_list::{}<{lifetime_comma}{inner}>",
-                            module.bare_name()
-                        ))
-                    }
-                    type_::List(_) => {
-                        let inner = element_type.type_string(ctx, Leaf::Owned)?;
-                        Ok(fmt!(
-                            ctx,
-                            "{capnp}::list_list::{}<{lifetime_comma}{inner}>",
-                            module.bare_name()
-                        ))
-                    }
-                    type_::Text(()) => Ok(fmt!(ctx, "{capnp}::text_list::{module}")),
-                    type_::Data(()) => Ok(fmt!(ctx, "{capnp}::data_list::{module}")),
-                    type_::Interface(_) => {
-                        let inner = element_type.type_string(ctx, Leaf::Client)?;
-                        Ok(fmt!(
-                            ctx,
-                            "{capnp}::capability_list::{}<{lifetime_comma}{inner}>",
-                            module.bare_name()
-                        ))
-                    }
+            type_::List(list) => {
+                let element = list.get_element_type()?;
+                let (list_module, inner) = match element.which()? {
+                    type_::Struct(_) => ("struct_list", Leaf::Owned),
+                    type_::Enum(_) => ("enum_list", Leaf::Owned),
+                    type_::List(_) => ("list_list", Leaf::Owned),
+                    type_::Interface(_) => ("capability_list", Leaf::Client),
+                    type_::Text(()) => return Ok(fmt!(ctx, "{capnp}::text_list::{module}")),
+                    type_::Data(()) => return Ok(fmt!(ctx, "{capnp}::data_list::{module}")),
                     type_::AnyPointer(_) => {
-                        Err(Error::failed("List(AnyPointer) is unsupported".to_string()))
+                        return Err(Error::failed("List(AnyPointer) is unsupported".to_string()));
                     }
-                    _ => {
-                        let inner = element_type.type_string(ctx, Leaf::Owned)?;
-                        Ok(fmt!(
-                            ctx,
-                            "{capnp}::primitive_list::{}<{lifetime_comma}{inner}>",
-                            module.bare_name()
-                        ))
-                    }
-                }
+                    _ => ("primitive_list", Leaf::Owned),
+                };
+                let inner = self.type_string(element, inner)?;
+                let list = match module {
+                    Leaf::Reader("") => format!("Reader<{inner}>"),
+                    Leaf::Builder("") => format!("Builder<{inner}>"),
+                    _ => module.with_args(&inner),
+                };
+                Ok(fmt!(ctx, "{capnp}::{list_module}::{list}"))
             }
             type_::Enum(en) => Ok(ctx.get_qualified_module(en.get_type_id())),
             type_::AnyPointer(pointer) => match pointer.which()? {
@@ -255,15 +234,12 @@ impl RustTypeInfo for type_::Reader<'_> {
                     let parameters = the_struct.get_parameters()?;
                     let parameter = parameters.get(u32::from(def.get_parameter_index()));
                     let parameter_name = parameter.get_name()?.to_str()?;
+                    self.used_params.insert(parameter_name);
                     match module {
                         Leaf::Owned => Ok(parameter_name.to_string()),
-                        Leaf::Reader(lifetime) => Ok(fmt!(
+                        Leaf::Reader(_) | Leaf::Builder(_) => Ok(fmt!(
                             ctx,
-                            "<{parameter_name} as {capnp}::traits::Owned>::Reader<{lifetime}>"
-                        )),
-                        Leaf::Builder(lifetime) => Ok(fmt!(
-                            ctx,
-                            "<{parameter_name} as {capnp}::traits::Owned>::Builder<{lifetime}>"
+                            "<{parameter_name} as {capnp}::traits::Owned>::{module}"
                         )),
                         Leaf::Pipeline => Ok(fmt!(
                             ctx,
@@ -274,17 +250,81 @@ impl RustTypeInfo for type_::Reader<'_> {
                         )),
                     }
                 }
-                _ => match module {
-                    Leaf::Reader(lifetime) => {
-                        Ok(fmt!(ctx, "{capnp}::any_pointer::Reader<{lifetime}>"))
-                    }
-                    Leaf::Builder(lifetime) => {
-                        Ok(fmt!(ctx, "{capnp}::any_pointer::Builder<{lifetime}>"))
-                    }
-                    _ => Ok(fmt!(ctx, "{capnp}::any_pointer::{module}")),
-                },
+                _ => Ok(fmt!(ctx, "{capnp}::any_pointer::{module}")),
             },
         }
+    }
+
+    pub(crate) fn group_type(&mut self, id: u64, leaf: Leaf) -> capnp::Result<String> {
+        // A group inherits every parameter, even those unused by its fields.
+        let params = type_parameters(self.ctx, id)?;
+        self.used_params.extend(&params);
+        Ok(format!(
+            "{}::{}",
+            self.ctx.get_qualified_module(id),
+            leaf.with_args(&params.join(","))
+        ))
+    }
+
+    pub(crate) fn branded_type(
+        &mut self,
+        id: u64,
+        brand: brand::Reader,
+        leaf: Leaf,
+        module: &str,
+    ) -> capnp::Result<String> {
+        let ctx = self.ctx;
+        let bindings: HashMap<_, _> = brand
+            .get_scopes()?
+            .iter()
+            .map(|scope| (scope.get_scope_id(), scope))
+            .collect();
+        let mut args = Vec::new();
+        for scope in scopes(ctx, id) {
+            let params = scope.get_parameters()?;
+            let Some(binding) = bindings.get(&scope.get_id()) else {
+                for _ in params {
+                    args.push(fmt!(ctx, "{capnp}::any_pointer::Owned"));
+                }
+                continue;
+            };
+            match binding.which()? {
+                brand::scope::Inherit(()) => {
+                    for param in params {
+                        let name = param.get_name()?.to_str()?;
+                        self.used_params.insert(name);
+                        args.push(name.to_owned());
+                    }
+                }
+                brand::scope::Bind(bindings) => {
+                    let bindings = bindings?;
+                    assert_eq!(bindings.len(), params.len());
+                    for binding in bindings {
+                        args.push(match binding.which()? {
+                            brand::binding::Unbound(()) => fmt!(ctx, "{capnp}::any_pointer::Owned"),
+                            brand::binding::Type(t) => self.type_string(t?, Leaf::Owned)?,
+                        });
+                    }
+                }
+            }
+        }
+
+        // These two paths are used in expressions and need a turbofish.
+        let args = args.join(",");
+        let path = match leaf {
+            Leaf::ServerDispatch if args.is_empty() => format!("{leaf}::<_T>"),
+            Leaf::ServerDispatch => format!("{leaf}::<_T,{args}>"),
+            Leaf::GetType if args.is_empty() => format!("{leaf}::"),
+            Leaf::GetType => format!("{leaf}::<{args}>"),
+            _ => leaf.with_args(&args),
+        };
+        Ok(format!("{module}::{path}"))
+    }
+}
+
+impl RustTypeInfo for type_::Reader<'_> {
+    fn type_string(&self, ctx: &GeneratorContext, module: Leaf) -> Result<String, Error> {
+        TypeRenderer::new(ctx).type_string(*self, module)
     }
 
     fn is_parameter(&self) -> Result<bool, Error> {
@@ -348,98 +388,37 @@ pub fn do_branding(
     leaf: Leaf,
     the_mod: &str,
 ) -> Result<String, Error> {
-    let scopes = brand.get_scopes()?;
-    let mut brand_scopes = HashMap::new();
-    for scope in scopes {
-        brand_scopes.insert(scope.get_scope_id(), scope);
-    }
-    let brand_scopes = brand_scopes; // freeze
-    let mut current_node_id = node_id;
-    let mut accumulator: Vec<Vec<String>> = Vec::new();
+    TypeRenderer::new(ctx).branded_type(node_id, brand, leaf, the_mod)
+}
+
+// Walk the enclosing scopes in Rust's type argument order, outermost first.
+// node_parents also accounts for implicit method params and results structs.
+fn scopes<'a>(ctx: &GeneratorContext<'a>, mut id: u64) -> impl Iterator<Item = node::Reader<'a>> {
+    let mut nodes = Vec::new();
     loop {
-        let current_node = ctx.node_map[&current_node_id];
-        let params = current_node.get_parameters()?;
-        let mut arguments: Vec<String> = Vec::new();
-        match brand_scopes.get(&current_node_id) {
-            None => {
-                for _ in params {
-                    arguments.push(fmt!(ctx, "{capnp}::any_pointer::Owned"));
-                }
-            }
-            Some(scope) => match scope.which()? {
-                brand::scope::Inherit(()) => {
-                    for param in params {
-                        arguments.push(param.get_name()?.to_string()?);
-                    }
-                }
-                brand::scope::Bind(bindings_list_opt) => {
-                    let bindings_list = bindings_list_opt?;
-                    assert_eq!(bindings_list.len(), params.len());
-                    for binding in bindings_list {
-                        match binding.which()? {
-                            brand::binding::Unbound(()) => {
-                                arguments.push(fmt!(ctx, "{capnp}::any_pointer::Owned"));
-                            }
-                            brand::binding::Type(t) => {
-                                arguments.push(t?.type_string(ctx, Leaf::Owned)?);
-                            }
-                        }
-                    }
-                }
-            },
-        }
-        accumulator.push(arguments);
-        current_node_id = match ctx.node_parents.get(&current_node_id).copied() {
+        nodes.push(ctx.node_map[&id]);
+        match ctx.node_parents.get(&id).copied() {
             Some(0) | None => break,
-            Some(id) => id,
-        };
+            Some(parent) => id = parent,
+        }
     }
+    nodes.into_iter().rev()
+}
 
-    // Now add a lifetime parameter if the leaf has one.
-    match leaf {
-        Leaf::Reader(lt) => accumulator.push(vec![lt.to_string()]),
-        Leaf::Builder(lt) => accumulator.push(vec![lt.to_string()]),
-        Leaf::ServerDispatch => accumulator.push(vec!["_T".to_string()]), // HACK
-        _ => (),
+fn type_parameters<'a>(ctx: &GeneratorContext<'a>, node_id: u64) -> capnp::Result<Vec<&'a str>> {
+    let mut params = Vec::new();
+    for scope in scopes(ctx, node_id) {
+        for param in scope.get_parameters()? {
+            params.push(param.get_name()?.to_str()?);
+        }
     }
-
-    accumulator.reverse();
-    let accumulated = accumulator.concat();
-
-    let arguments = if !accumulated.is_empty() {
-        format!("<{}>", accumulated.join(","))
-    } else {
-        "".to_string()
-    };
-
-    let maybe_colons = if leaf == Leaf::ServerDispatch || leaf == Leaf::GetType {
-        "::"
-    } else {
-        ""
-    }; // HACK
-    Ok(format!(
-        "{the_mod}::{leaf}{maybe_colons}{arguments}",
-        leaf = leaf.bare_name()
-    ))
+    Ok(params)
 }
 
 pub fn get_type_parameters(ctx: &GeneratorContext, node_id: u64) -> Vec<String> {
-    let mut current_node_id = node_id;
-    let mut accumulator: Vec<Vec<String>> = Vec::new();
-    loop {
-        let current_node = ctx.node_map[&current_node_id];
-        let mut params = Vec::new();
-        for param in current_node.get_parameters().unwrap() {
-            params.push(param.get_name().unwrap().to_string().unwrap());
-        }
-
-        accumulator.push(params);
-        current_node_id = match ctx.node_parents.get(&current_node_id).copied() {
-            Some(0) | None => break,
-            Some(id) => id,
-        };
-    }
-
-    accumulator.reverse();
-    accumulator.concat()
+    type_parameters(ctx, node_id)
+        .unwrap()
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
 }

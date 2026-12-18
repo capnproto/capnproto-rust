@@ -554,6 +554,30 @@ struct TestGenericsUnion(Foo, Bar) {
   }
 }
 
+struct TestGenericUnionParams(T, U) {
+  first :union {
+    none @0 :Void;
+    details :group {
+      # The group type inherits both T and U even though only U occurs here.
+      value @1 :U;
+    }
+  }
+  second :union {
+    none @2 :Void;
+    # The client depends on U alone and doesn't borrow the message.
+    callback @3 :GenericBase(U);
+  }
+  annotation label(enumerant) :Text;
+  enum Status {
+    ready @0 $label("ready");
+  }
+  third :union {
+    # The Rust enum uses neither T nor U. Only the text needs a lifetime.
+    status @4 :Status;
+    text @5 :Text;
+  }
+}
+
 struct TestGenericsGroups(T1, T2) {
   foo @0 :T1;
   bar :group {
