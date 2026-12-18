@@ -506,6 +506,27 @@ mod tests {
     }
 
     #[test]
+    fn test_negative_zero_defaults() {
+        use crate::test_capnp::test_negative_zero_defaults;
+
+        let mut message = message::Builder::new_default();
+        let mut builder = message.init_root::<test_negative_zero_defaults::Builder<'_>>();
+        assert!(builder.reborrow().get_float32_field().is_sign_negative());
+        assert!(builder.reborrow().get_float64_field().is_sign_negative());
+        assert_eq!(builder.reborrow().get_float32_field(), 0.0);
+        assert_eq!(builder.reborrow().get_float64_field(), 0.0);
+
+        builder.set_float32_field(1.5);
+        builder.set_float64_field(-2.5);
+        assert_eq!(builder.reborrow().get_float32_field(), 1.5);
+        assert_eq!(builder.reborrow().get_float64_field(), -2.5);
+
+        let reader = builder.into_reader();
+        assert_eq!(reader.get_float32_field(), 1.5);
+        assert_eq!(reader.get_float64_field(), -2.5);
+    }
+
+    #[test]
     fn test_defaults() {
         use crate::test_capnp::{TestEnum, test_defaults};
 

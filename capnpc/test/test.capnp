@@ -730,6 +730,11 @@ struct TestFloatConsts {
   const pi64 : Float64 = 3.14159265358979323846264338327950288;
 }
 
+struct TestNegativeZeroDefaults {
+  float32Field @0 :Float32 = -0.0;
+  float64Field @1 :Float64 = -0.0;
+}
+
 interface TestInterface {
    foo @0 (i :UInt32, j :Bool) -> (x : Text);
    bar @1 () -> ();
