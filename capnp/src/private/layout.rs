@@ -3034,30 +3034,58 @@ impl<'a> PointerReader<'a> {
         }
     }
 
-    pub fn get_root_from_arena(arena: &'a dyn ReaderArena) -> Result<Self> {
-        let (segment_start, segment_len) = arena.get_segment(0)?;
-        // Builder arenas skip interval checks, so check for the root word here.
-        if segment_len == 0 {
+    /// Reads the pointer at `word_offset` words into segment `segment_id` of `arena`, with
+    /// `nesting_limit` remaining nesting levels.
+    ///
+    /// # Safety
+    /// If `arena` does not bounds-check pointer targets in [`ReaderArena::check_offset`] and
+    /// [`ReaderArena::contains_interval`] (for example, [`BuilderArena`] implementations such as
+    /// [`BuilderArenaImpl`](crate::private::arena::BuilderArenaImpl)), `(segment_id, word_offset)`
+    /// must point to a valid wire pointer whose reachable targets lie within `arena`. If `arena`
+    /// performs full bounds checks (such as
+    /// [`ReaderArenaImpl`](crate::private::arena::ReaderArenaImpl) or
+    /// [`GeneratedCodeArena`](crate::private::arena::GeneratedCodeArena)), calling this function
+    /// is safe for any `segment_id` and `word_offset`.
+    pub unsafe fn get_from_arena(
+        arena: &'a dyn ReaderArena,
+        segment_id: u32,
+        word_offset: u32,
+        nesting_limit: i32,
+    ) -> Result<Self> {
+        let (segment_start, segment_len) = arena.get_segment(segment_id)?;
+        // Builder arenas skip interval checks, so check bounds for the pointer word itself here.
+        if word_offset >= segment_len {
             return Err(Error::from_kind(
                 ErrorKind::MessageContainsOutOfBoundsPointer,
             ));
         }
 
+        // SAFETY: `word_offset < segment_len`, and `ReaderArena::get_segment()` guarantees
+        // `segment_start` points to `segment_len` valid words (at most `isize::MAX` bytes)
+        // with the alignment required for `WirePointer`.
+        let location = unsafe { segment_start.add(word_offset as usize * BYTES_PER_WORD) };
+
         wire_helpers::bounds_check(
             arena,
-            0,
-            segment_start as *const _,
+            segment_id,
+            location,
             POINTER_SIZE_IN_WORDS,
             WirePointerKind::Struct,
         )?;
 
         Ok(PointerReader {
             arena,
-            segment_id: 0,
+            segment_id,
             cap_table: EMPTY_CAP_TABLE,
-            pointer: segment_start as *const _,
-            nesting_limit: arena.nesting_limit(),
+            pointer: location as *const _,
+            nesting_limit,
         })
+    }
+
+    pub fn get_root_from_arena(arena: &'a dyn ReaderArena) -> Result<Self> {
+        // SAFETY: Word 0 of segment 0 is always the message's root pointer (or zero),
+        // even in unchecked builder arenas.
+        unsafe { Self::get_from_arena(arena, 0, 0, arena.nesting_limit()) }
     }
 
     pub fn imbue(&mut self, cap_table: &'a CapTable) {
