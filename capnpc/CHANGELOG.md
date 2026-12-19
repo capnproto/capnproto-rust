@@ -1,3 +1,7 @@
+## v0.28.5
+- Fix bug in handling of negative zero float defaults.
+- Fix bug in MEMBERS_BY_NAME ordering when field is renamed by $Rust.name.
+
 ## v0.28.4
 - Fix code generation for some tricky nestings of groups, unions, and enums inside of
   generic structs.
