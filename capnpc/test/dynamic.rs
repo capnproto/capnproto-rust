@@ -576,3 +576,24 @@ fn field_from_differently_branded_schema_panics() {
 
     let _ = dynamic.get(field);
 }
+
+#[test]
+fn test_find_renamed_field_by_name() {
+    use crate::test_capnp::test_name_annotation_ordering;
+    let mut message = message::Builder::new_default();
+    let mut root: test_name_annotation_ordering::Builder<'_> = message.init_root();
+    root.set_zebra(1);
+    root.set_banana(2);
+    root.set_aardvark(3);
+
+    let root: dynamic_value::Reader<'_> = root.into_reader().into();
+    let root = root.downcast::<dynamic_struct::Reader<'_>>();
+
+    // Dynamic lookup uses the names from the schema, not the `$Rust.name` annotations.
+    for (name, value) in [("apple", 1u8), ("banana", 2), ("cherry", 3)] {
+        assert_eq!(root.get_named(name).unwrap().downcast::<u8>(), value);
+    }
+    let schema = root.get_schema();
+    assert!(schema.find_field_by_name("zebra").unwrap().is_none());
+    assert!(schema.find_field_by_name("aardvark").unwrap().is_none());
+}

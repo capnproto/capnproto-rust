@@ -1680,11 +1680,11 @@ fn generate_members_by_name(
         _ => return Err(Error::failed("not a struct".into())),
     };
 
+    // Sort by the name in the schema, ignoring any `$Rust.name` annotation, because
+    // that is the name that `StructSchema::find_field_by_name()` searches for.
     let mut members_by_name = Vec::new();
     for (index, field) in st.get_fields()?.iter().enumerate() {
-        if let Ok(name) = get_field_name(field) {
-            members_by_name.push((name, index));
-        }
+        members_by_name.push((field.get_name()?.to_str()?, index));
     }
     members_by_name.sort_by_key(|k| k.0);
 

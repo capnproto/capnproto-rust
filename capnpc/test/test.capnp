@@ -892,6 +892,13 @@ struct TestNameAnnotation $Rust.name("RenamedStruct") {
   }
 }
 
+struct TestNameAnnotationOrdering {
+  # The annotations change how the fields sort by name.
+  apple @0 :UInt8 $Rust.name("zebra");
+  banana @1 :UInt8;
+  cherry @2 :UInt8 $Rust.name("aardvark");
+}
+
 struct Issue260(T, Q) {
   val0 @0 :Int8;
   gVal @1 :T;
