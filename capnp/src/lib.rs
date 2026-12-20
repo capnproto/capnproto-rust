@@ -149,7 +149,11 @@ impl quickcheck::Arbitrary for Word {
     }
 }
 
-/// Size of a message. Every generated struct has a method `.total_size()` that returns this.
+/// The size of a value excludes the pointer to it.
+///
+/// For an existing value, use the generated reader's `total_size()` method.
+/// To estimate the size of a new struct, start with [`Self::of_struct`] and
+/// add the size of each object that its fields point to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MessageSize {
     pub word_count: u64,
@@ -172,6 +176,46 @@ impl MessageSize {
             word_count,
             cap_count: 0,
         }
+    }
+
+    /// Counts the words in the data and pointer sections of a struct.
+    /// Use the generated builder type for `T`.
+    pub const fn of_struct<T: traits::HasStructSize>() -> Self {
+        Self::words(T::STRUCT_SIZE.total() as u64)
+    }
+
+    /// Rounds the size of a `Data` value up to whole words.
+    pub const fn of_data(data: &[u8]) -> Self {
+        Self::words(data.len().div_ceil(private::units::BYTES_PER_WORD) as u64)
+    }
+
+    /// Counts the words that a `Text` value and its NUL terminator occupy.
+    pub const fn of_text(text: &str) -> Self {
+        Self::words((text.len() / private::units::BYTES_PER_WORD + 1) as u64)
+    }
+
+    /// Adds one word per pointer to the total size of the targets.
+    ///
+    /// Use this for pointer lists such as `List(Data)` and `List(Text)`.
+    /// Lists of structs store their elements inline, so this calculation
+    /// does not apply to them.
+    ///
+    /// ```
+    /// use capnp::MessageSize;
+    ///
+    /// let names = ["Ada", "Grace"];
+    /// let size = MessageSize::of_pointer_list(names.map(MessageSize::of_text));
+    /// assert_eq!(size, MessageSize::words(4));
+    /// ```
+    pub fn of_pointer_list(elements: impl IntoIterator<Item = Self>) -> Self {
+        let mut size = Self::words(0);
+        let mut pointers = 0;
+        for element in elements {
+            size += element;
+            pointers += 1;
+        }
+        size.word_count += pointers;
+        size
     }
 }
 
