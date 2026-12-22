@@ -275,8 +275,26 @@ where
     }
 }
 
+/// Returns whether a `list_list` of `T` can be converted to and from a dynamic value.
+///
+/// This is false if `T` is a struct type. The elements of a `list_list` are always
+/// pointers, but a dynamic list whose element type is a struct is assumed to have
+/// inline elements, like a `struct_list`.
+fn supports_dynamic_conversion<T: crate::traits::Owned>() -> bool {
+    T::introspect().expected_element_size() == Pointer
+}
+
+fn assert_supports_dynamic_conversion<T: crate::traits::Owned>() {
+    assert!(
+        supports_dynamic_conversion::<T>(),
+        "a list_list of structs cannot be converted to or from a dynamic value"
+    );
+}
+
+/// Panics if `T` is a struct type.
 impl<'a, T: crate::traits::Owned> From<Reader<'a, T>> for crate::dynamic_value::Reader<'a> {
     fn from(t: Reader<'a, T>) -> crate::dynamic_value::Reader<'a> {
+        assert_supports_dynamic_conversion::<T>();
         crate::dynamic_value::Reader::List(crate::dynamic_list::Reader::new(
             t.reader,
             T::introspect(),
@@ -286,6 +304,7 @@ impl<'a, T: crate::traits::Owned> From<Reader<'a, T>> for crate::dynamic_value::
 
 impl<'a, T: crate::traits::Owned> crate::dynamic_value::DowncastReader<'a> for Reader<'a, T> {
     fn downcast_reader(v: crate::dynamic_value::Reader<'a>) -> Self {
+        assert_supports_dynamic_conversion::<T>();
         let dl: crate::dynamic_list::Reader = v.downcast();
         assert!(dl.element_type() == T::introspect());
         Reader {
@@ -295,8 +314,10 @@ impl<'a, T: crate::traits::Owned> crate::dynamic_value::DowncastReader<'a> for R
     }
 }
 
+/// Panics if `T` is a struct type.
 impl<'a, T: crate::traits::Owned> From<Builder<'a, T>> for crate::dynamic_value::Builder<'a> {
     fn from(t: Builder<'a, T>) -> crate::dynamic_value::Builder<'a> {
+        assert_supports_dynamic_conversion::<T>();
         crate::dynamic_value::Builder::List(crate::dynamic_list::Builder::new(
             t.builder,
             T::introspect(),
@@ -306,6 +327,7 @@ impl<'a, T: crate::traits::Owned> From<Builder<'a, T>> for crate::dynamic_value:
 
 impl<'a, T: crate::traits::Owned> crate::dynamic_value::DowncastBuilder<'a> for Builder<'a, T> {
     fn downcast_builder(v: crate::dynamic_value::Builder<'a>) -> Self {
+        assert_supports_dynamic_conversion::<T>();
         let dl: crate::dynamic_list::Builder = v.downcast();
         assert!(dl.element_type() == T::introspect());
         Builder {
@@ -317,6 +339,10 @@ impl<'a, T: crate::traits::Owned> crate::dynamic_value::DowncastBuilder<'a> for 
 
 impl<T: crate::traits::Owned> core::fmt::Debug for Reader<'_, T> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        core::fmt::Debug::fmt(&crate::dynamic_value::Reader::from(*self), f)
+        if supports_dynamic_conversion::<T>() {
+            core::fmt::Debug::fmt(&crate::dynamic_value::Reader::from(*self), f)
+        } else {
+            write!(f, "<list of {} struct pointers>", self.len())
+        }
     }
 }
