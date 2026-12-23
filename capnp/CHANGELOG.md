@@ -1,3 +1,6 @@
+## v0.28.7
+- Prevent type confusion on ill-formed list_list.
+
 ## v0.28.6
 - Fix panic when clearing or overwriting a pointer that holds a capability.
 - Release a capability when its pointer gets cleared or overwritten. Its slot in
