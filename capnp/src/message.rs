@@ -531,9 +531,16 @@ where
         root.set_as(value)
     }
 
-    /// Sets the root to a canonicalized version of `value`. If this was the first action taken
-    /// on this `Builder`, then a subsequent call to `get_segments_for_output()` should return
-    /// a single segment, containing the full canonicalized message.
+    /// Sets the root to a canonicalized version of `value`.
+    ///
+    /// To produce a canonical message, call this first on a fresh builder. The first
+    /// segment must have room for the canonicalized value plus one word for the root
+    /// pointer. With `HeapAllocator`, use `HeapAllocator::first_segment_words()` to
+    /// set the segment size.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the resulting message spans more than one segment.
     pub fn set_root_canonical<T: Owned>(&mut self, value: impl SetterInput<T>) -> Result<()> {
         if self.arena.is_empty() {
             self.arena
