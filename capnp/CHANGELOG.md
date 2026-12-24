@@ -1,3 +1,6 @@
+## v0.28.8
+- Fix bug where is_canonical wrongly returned false on an upgraded list.
+
 ## v0.28.7
 - Prevent type confusion on ill-formed list_list.
 
