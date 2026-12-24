@@ -2106,7 +2106,8 @@ mod wire_helpers {
                         let start = end - window;
                         let last_word =
                             &value.get_data_section_as_blob()[start as usize..end as usize];
-                        if last_word == [0; 8] {
+                        // A struct read from a primitive list can be smaller than a word.
+                        if last_word.iter().all(|&byte| byte == 0) {
                             data_size -= window;
                         } else {
                             break 'chop;

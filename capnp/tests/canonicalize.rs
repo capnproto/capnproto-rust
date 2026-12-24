@@ -63,6 +63,27 @@ fn canonicalize_succeeds_on_null_message() {
 
 #[cfg(feature = "alloc")]
 #[test]
+fn canonicalize_struct_from_primitive_list() {
+    use capnp::{primitive_list, schema_capnp::enumerant, struct_list};
+
+    // Each struct's data section is only two bytes, even when the next element is nonzero.
+    let values = [0, 0x100];
+    let mut src = message::Builder::new_default();
+    src.set_root::<primitive_list::Owned<u16>>(&values).unwrap();
+    let items: struct_list::Reader<enumerant::Owned> = src.get_root_as_reader().unwrap();
+
+    for (item, expected) in items.iter().zip(values) {
+        let mut dst = message::Builder::new_default();
+        dst.set_root_canonical(item).unwrap();
+        let reader = dst.into_reader();
+        assert!(reader.is_canonical().unwrap());
+        let root: enumerant::Reader = reader.get_root().unwrap();
+        assert_eq!(root.get_code_order(), expected);
+    }
+}
+
+#[cfg(feature = "alloc")]
+#[test]
 fn dont_truncate_struct_too_far() {
     let segment: &[capnp::Word] = &[
         // Struct pointer, body immediately follows, three data words
