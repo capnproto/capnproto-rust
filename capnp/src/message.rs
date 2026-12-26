@@ -767,6 +767,34 @@ impl HeapAllocator {
         self
     }
 
+    /// Reserves one word for the root pointer plus the words in `root`.
+    /// Capabilities use a separate table.
+    ///
+    /// If the estimate exceeds the segment or platform limit, the allocator
+    /// keeps the first segment size that it already has.
+    ///
+    /// ```
+    /// use capnp::{MessageSize, message, schema_capnp::value};
+    ///
+    /// let bytes = b"hello";
+    /// let mut size = MessageSize::of_struct::<value::Builder>();
+    /// size += MessageSize::of_data(bytes);
+    /// let allocator = message::HeapAllocator::new().first_segment_for(size);
+    /// let mut message = message::Builder::new(allocator);
+    /// message.init_root::<value::Builder>().set_data(bytes);
+    /// assert_eq!(message.size_in_words(), 5);
+    /// ```
+    pub fn first_segment_for(mut self, root: crate::MessageSize) -> Self {
+        let Ok(words) = u32::try_from(root.word_count) else {
+            return self;
+        };
+        if words < self.max_segment_words && (words as usize) < isize::MAX as usize / BYTES_PER_WORD
+        {
+            self.next_size = words + 1;
+        }
+        self
+    }
+
     /// Sets the allocation strategy for segments after the first one.
     pub const fn allocation_strategy(mut self, value: AllocationStrategy) -> Self {
         self.allocation_strategy = value;
@@ -830,6 +858,34 @@ unsafe impl Allocator for HeapAllocator {
         }
         self.next_size = SUGGESTED_FIRST_SEGMENT_WORDS;
     }
+}
+
+#[cfg(feature = "alloc")]
+#[test]
+fn first_segment_for_root() {
+    use crate::MessageSize;
+
+    let first = |size| {
+        HeapAllocator::new()
+            .first_segment_words(4)
+            .max_segment_words(8)
+            .first_segment_for(size)
+            .next_size
+    };
+    assert_eq!(first(MessageSize::words(0)), 1);
+    let mut size = MessageSize::words(7);
+    size.cap_count = 2;
+    assert_eq!(first(size), 8);
+    assert_eq!(first(MessageSize::words(8)), 4);
+    assert_eq!(first(MessageSize::words(1 << 32)), 4);
+}
+
+#[cfg(all(feature = "alloc", target_pointer_width = "32"))]
+#[test]
+fn first_segment_must_fit_in_isize_bytes() {
+    let allocator =
+        HeapAllocator::new().first_segment_for(crate::MessageSize::words((1 << 28) - 1));
+    assert_eq!(allocator.next_size, SUGGESTED_FIRST_SEGMENT_WORDS);
 }
 
 #[cfg(feature = "alloc")]
