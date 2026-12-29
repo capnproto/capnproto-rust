@@ -21,7 +21,7 @@
 
 #![allow(clippy::bool_assert_comparison)]
 
-use crate::private::arena::GeneratedCodeArena;
+use crate::private::arena::StaticArena;
 use crate::private::layout::PointerReader;
 
 fn test_at_alignments(words: &[crate::Word], verify: &dyn Fn(PointerReader)) {
@@ -65,68 +65,68 @@ fn root_requires_an_allocated_word() {
 }
 
 // A struct pointer that claims four words of data, in a default that has none.
-static OUT_OF_BOUNDS_STRUCT_DEFAULT: GeneratedCodeArena = {
+static OUT_OF_BOUNDS_STRUCT_DEFAULT: StaticArena = {
     static WORDS: [crate::Word; 1] = [crate::word(0, 0, 0, 0, 4, 0, 0, 0)];
-    GeneratedCodeArena::new(&WORDS)
+    StaticArena::new(&WORDS)
 };
 
 // A pointer to a list of 100 bytes, in a default that has none.
-static OUT_OF_BOUNDS_LIST_DEFAULT: GeneratedCodeArena = {
+static OUT_OF_BOUNDS_LIST_DEFAULT: StaticArena = {
     static WORDS: [crate::Word; 1] = [crate::word(1, 0, 0, 0, 0x22, 3, 0, 0)];
-    GeneratedCodeArena::new(&WORDS)
+    StaticArena::new(&WORDS)
 };
 
 // A valid root struct with one pointer field that points out of bounds.
-static NESTED_OUT_OF_BOUNDS_STRUCT_DEFAULT: GeneratedCodeArena = {
+static NESTED_OUT_OF_BOUNDS_STRUCT_DEFAULT: StaticArena = {
     static WORDS: [crate::Word; 2] = [
         crate::word(0, 0, 0, 0, 0, 0, 1, 0),
         crate::word(0, 0, 0, 0, 4, 0, 0, 0),
     ];
-    GeneratedCodeArena::new(&WORDS)
+    StaticArena::new(&WORDS)
 };
 
-static EMPTY_DEFAULT: GeneratedCodeArena = GeneratedCodeArena::new(&[]);
+static EMPTY_DEFAULT: StaticArena = StaticArena::new(&[]);
 
-static NULL_ROOT_DEFAULT: GeneratedCodeArena = {
+static NULL_ROOT_DEFAULT: StaticArena = {
     static WORDS: [crate::Word; 1] = [crate::word(0, 0, 0, 0, 0, 0, 0, 0)];
-    GeneratedCodeArena::new(&WORDS)
+    StaticArena::new(&WORDS)
 };
 
 // A struct with one word of data.
-static STRUCT_DEFAULT: GeneratedCodeArena = {
+static STRUCT_DEFAULT: StaticArena = {
     static WORDS: [crate::Word; 2] = [
         crate::word(0, 0, 0, 0, 1, 0, 0, 0),
         crate::word(0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef),
     ];
-    GeneratedCodeArena::new(&WORDS)
+    StaticArena::new(&WORDS)
 };
 
 // A text default "hi".
-static TEXT_DEFAULT: GeneratedCodeArena = {
+static TEXT_DEFAULT: StaticArena = {
     static WORDS: [crate::Word; 2] = [
         crate::word(1, 0, 0, 0, 26, 0, 0, 0),
         crate::word(b'h', b'i', 0, 0, 0, 0, 0, 0),
     ];
-    GeneratedCodeArena::new(&WORDS)
+    StaticArena::new(&WORDS)
 };
 
 // A data default [1, 2, 3].
-static DATA_DEFAULT: GeneratedCodeArena = {
+static DATA_DEFAULT: StaticArena = {
     static WORDS: [crate::Word; 2] = [
         crate::word(1, 0, 0, 0, 26, 0, 0, 0),
         crate::word(1, 2, 3, 0, 0, 0, 0, 0),
     ];
-    GeneratedCodeArena::new(&WORDS)
+    StaticArena::new(&WORDS)
 };
 
 // A struct with one nested struct.
-static NESTED_STRUCT_DEFAULT: GeneratedCodeArena = {
+static NESTED_STRUCT_DEFAULT: StaticArena = {
     static WORDS: [crate::Word; 3] = [
         crate::word(0, 0, 0, 0, 0, 0, 1, 0),
         crate::word(0, 0, 0, 0, 1, 0, 0, 0),
         crate::word(42, 0, 0, 0, 0, 0, 0, 0),
     ];
-    GeneratedCodeArena::new(&WORDS)
+    StaticArena::new(&WORDS)
 };
 
 fn is_out_of_bounds<T>(result: crate::Result<T>) -> bool {
@@ -412,12 +412,12 @@ fn reader_default_does_not_inherit_cap_table() {
         }
     }
 
-    static CAP_IN_STRUCT_DEFAULT: GeneratedCodeArena = {
+    static CAP_IN_STRUCT_DEFAULT: StaticArena = {
         static WORDS: [crate::Word; 2] = [
             crate::word(0, 0, 0, 0, 0, 0, 1, 0),
             crate::word(3, 0, 0, 0, 0, 0, 0, 0),
         ];
-        GeneratedCodeArena::new(&WORDS)
+        StaticArena::new(&WORDS)
     };
 
     let cap_table: CapTable = vec![Some(Box::new(DummyHook))];

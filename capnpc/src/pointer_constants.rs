@@ -94,7 +94,7 @@ pub(crate) fn default_arena_declaration(
     Ok(Branch(vec![
         Line(fmt!(
             ctx,
-            "pub(crate) static {}: {capnp}::private::arena::GeneratedCodeArena = {{",
+            "pub(crate) static {}: {capnp}::private::arena::StaticArena = {{",
             name
         )),
         Indent(Box::new(Branch(vec![
@@ -106,7 +106,7 @@ pub(crate) fn default_arena_declaration(
             )?,
             Line(fmt!(
                 ctx,
-                "{capnp}::private::arena::GeneratedCodeArena::new(&WORDS)"
+                "{capnp}::private::arena::StaticArena::new(&WORDS)"
             )),
         ]))),
         line("};"),
@@ -144,7 +144,7 @@ pub(crate) fn generate_pointer_constant(
             )?,
             Line(fmt!(
                 ctx,
-                "static ARENA: {capnp}::private::arena::GeneratedCodeArena = {capnp}::private::arena::GeneratedCodeArena::new(&WORDS);"
+                "static ARENA: {capnp}::private::arena::StaticArena = {capnp}::private::arena::StaticArena::new(&WORDS);"
             )),
             Line(fmt!(ctx, "{capnp}::constant::Reader::new(&ARENA)")),
         ]))),

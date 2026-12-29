@@ -33,7 +33,7 @@ use crate::traits::Owned;
 #[derive(Copy, Clone)]
 pub struct Reader<T> {
     pub(crate) phantom: PhantomData<T>,
-    pub(crate) arena: &'static crate::private::arena::GeneratedCodeArena,
+    pub(crate) arena: &'static crate::private::arena::StaticArena,
 }
 
 impl<T> Reader<T>
@@ -41,7 +41,7 @@ where
     T: Owned,
 {
     /// Constructs a new `constant::Reader`.
-    pub const fn new(arena: &'static crate::private::arena::GeneratedCodeArena) -> Self {
+    pub const fn new(arena: &'static crate::private::arena::StaticArena) -> Self {
         Self {
             phantom: PhantomData,
             arena,

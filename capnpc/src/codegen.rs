@@ -1766,7 +1766,7 @@ fn generate_node(
             // `static` instead of `const` so that this has a fixed memory address
             // and we can check equality of `RawStructSchema` values by comparing pointers.
             private_mod_interior.push(Branch(vec![
-                Line(fmt!(ctx, "pub(crate) static ARENA: {capnp}::private::arena::GeneratedCodeArena = {capnp}::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);")),
+                Line(fmt!(ctx, "pub(crate) static ARENA: {capnp}::private::arena::StaticArena = {capnp}::private::arena::StaticArena::new(&ENCODED_NODE);")),
                 Line(fmt!(ctx,"pub(crate) static RAW_SCHEMA: {capnp}::introspect::RawStructSchema = {capnp}::introspect::RawStructSchema::new(")),
                 indent(vec![
                     Line("&ARENA,".into()),
@@ -2261,7 +2261,7 @@ fn generate_node(
                         crate::pointer_constants::WordArrayDeclarationOptions { pub_crate: true },
                     )?,
                     generate_get_annotation_types(ctx, *node_reader, &params)?,
-                    Line(fmt!(ctx, "pub(crate) static ARENA: {capnp}::private::arena::GeneratedCodeArena = {capnp}::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);")),
+                    Line(fmt!(ctx, "pub(crate) static ARENA: {capnp}::private::arena::StaticArena = {capnp}::private::arena::StaticArena::new(&ENCODED_NODE);")),
                 ]),
                 Line("}".into()),
             ]));

@@ -796,8 +796,8 @@ pub mod node {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -1115,8 +1115,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -1440,8 +1440,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -1912,8 +1912,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -2276,8 +2276,8 @@ pub mod node {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -2773,8 +2773,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -3088,8 +3088,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -3472,8 +3472,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -3833,8 +3833,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -4489,8 +4489,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -4982,8 +4982,8 @@ pub mod field {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -5418,8 +5418,8 @@ pub mod field {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -5693,8 +5693,8 @@ pub mod field {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -6003,8 +6003,8 @@ pub mod field {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -6389,8 +6389,8 @@ pub mod enumerant {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -6715,8 +6715,8 @@ pub mod superclass {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -7320,8 +7320,8 @@ pub mod method {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -7983,8 +7983,8 @@ pub mod type_ {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -8328,8 +8328,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -8660,8 +8660,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -8993,8 +8993,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -9326,8 +9326,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -9650,8 +9650,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -10022,8 +10022,8 @@ pub mod type_ {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -10341,8 +10341,8 @@ pub mod type_ {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -10626,8 +10626,8 @@ pub mod type_ {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -10938,8 +10938,8 @@ pub mod brand {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -11317,8 +11317,8 @@ pub mod brand {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -11675,8 +11675,8 @@ pub mod brand {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -12499,8 +12499,8 @@ pub mod value {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -12917,8 +12917,8 @@ pub mod annotation {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -13059,8 +13059,8 @@ mod element_size {
     ) -> crate::introspect::Type {
         crate::introspect::panic_invalid_annotation_indices(child_index, index)
     }
-    pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-        crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+    pub(crate) static ARENA: crate::private::arena::StaticArena =
+        crate::private::arena::StaticArena::new(&ENCODED_NODE);
 }
 
 pub mod capnp_version {
@@ -13376,8 +13376,8 @@ pub mod capnp_version {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -13881,8 +13881,8 @@ pub mod code_generator_request {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -14358,8 +14358,8 @@ pub mod code_generator_request {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -14694,8 +14694,8 @@ pub mod code_generator_request {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -15015,8 +15015,8 @@ pub mod code_generator_request {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -15398,8 +15398,8 @@ pub mod code_generator_request {
                     ) -> crate::introspect::Type {
                         crate::introspect::panic_invalid_annotation_indices(child_index, index)
                     }
-                    pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                        crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                    pub(crate) static ARENA: crate::private::arena::StaticArena =
+                        crate::private::arena::StaticArena::new(&ENCODED_NODE);
                     pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                         crate::introspect::RawStructSchema::new(
                             &ARENA,
@@ -15730,8 +15730,8 @@ pub mod code_generator_request {
                         ) -> crate::introspect::Type {
                             crate::introspect::panic_invalid_annotation_indices(child_index, index)
                         }
-                        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                        pub(crate) static ARENA: crate::private::arena::StaticArena =
+                            crate::private::arena::StaticArena::new(&ENCODED_NODE);
                         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                             crate::introspect::RawStructSchema::new(
                                 &ARENA,

@@ -25,7 +25,7 @@ use core::mem;
 use core::ptr;
 
 use crate::data;
-use crate::private::arena::{BuilderArena, NullArena, ReaderArena, SegmentId};
+use crate::private::arena::{BuilderArena, ReaderArena, SegmentId, StaticArena};
 #[cfg(feature = "alloc")]
 use crate::private::capability::ClientHook;
 use crate::private::mask::Mask;
@@ -2683,7 +2683,7 @@ fn zero_pointer() -> *const WirePointer {
     &ZERO as *const _ as *const _
 }
 
-static NULL_ARENA: NullArena = NullArena;
+static EMPTY_ARENA: StaticArena = StaticArena::new(&[]);
 
 #[cfg(feature = "alloc")]
 pub type CapTable = alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>>;
@@ -2739,7 +2739,7 @@ pub struct PointerReader<'a> {
 impl<'a> PointerReader<'a> {
     pub(crate) fn new_default<'b>() -> PointerReader<'b> {
         PointerReader {
-            arena: &NULL_ARENA,
+            arena: &EMPTY_ARENA,
             segment_id: 0,
             cap_table: EMPTY_CAP_TABLE,
             pointer: ptr::null(),
@@ -3225,7 +3225,7 @@ pub struct StructReader<'a> {
 impl<'a> StructReader<'a> {
     pub(crate) fn new_default<'b>() -> StructReader<'b> {
         StructReader {
-            arena: &NULL_ARENA,
+            arena: &EMPTY_ARENA,
             segment_id: 0,
             cap_table: EMPTY_CAP_TABLE,
             data: ptr::null(),
@@ -3573,7 +3573,7 @@ pub struct ListReader<'a> {
 impl<'a> ListReader<'a> {
     pub(crate) fn new_default<'b>() -> ListReader<'b> {
         ListReader {
-            arena: &NULL_ARENA,
+            arena: &EMPTY_ARENA,
             segment_id: 0,
             cap_table: EMPTY_CAP_TABLE,
             ptr: ptr::null(),
