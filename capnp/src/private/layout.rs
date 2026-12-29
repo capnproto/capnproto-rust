@@ -25,7 +25,7 @@ use core::mem;
 use core::ptr;
 
 use crate::data;
-use crate::private::arena::{BuilderArena, NullArena, ReaderArena, SegmentId};
+use crate::private::arena::{BuilderArena, ReaderArena, SegmentId, StaticArena};
 #[cfg(feature = "alloc")]
 use crate::private::capability::ClientHook;
 use crate::private::mask::Mask;
@@ -166,12 +166,6 @@ impl WirePointer {
     #[inline]
     fn offset_in_words(&self) -> i32 {
         1 + (self.offset_and_kind.get().cast_signed() >> 2)
-    }
-
-    #[inline]
-    pub(crate) unsafe fn target(ptr: *const Self) -> *const u8 {
-        let this_addr: *const u8 = ptr as *const _;
-        unsafe { this_addr.offset(8 * (*ptr).offset_in_words() as isize) }
     }
 
     // At one point, we had `&self` here instead of `ptr: *const Self`, but miri
@@ -916,180 +910,29 @@ mod wire_helpers {
         }
     }
 
-    // Helper for copy_message().
-    unsafe fn copy_struct(
+    /// Copies a default value to `dst`, which must be null. The default's pointers are
+    /// bounds-checked as they are followed. If copying fails partway through, `dst` and
+    /// any partially allocated sub-objects are zeroed so `dst` remains null.
+    pub(crate) unsafe fn copy_default(
         arena: &mut dyn BuilderArena,
         segment_id: u32,
-        mut cap_table: Option<&mut CapTable>,
-        dst: *mut u8,
-        src: *const u8,
-        data_size: usize,
-        pointer_count: usize,
-    ) {
-        unsafe {
-            copy_nonoverlapping_check_zero(src, dst, data_size * BYTES_PER_WORD);
-
-            let src_refs: *const WirePointer = (src as *const WirePointer).add(data_size);
-            let dst_refs: *mut WirePointer = (dst as *mut WirePointer).add(data_size);
-
-            for ii in 0..pointer_count {
-                copy_message(
-                    arena,
-                    segment_id,
-                    cap_table.as_deref_mut(),
-                    dst_refs.add(ii),
-                    src_refs.add(ii),
-                );
-            }
-        }
-    }
-
-    // Copies from a trusted message.
-    // Returns (new_dst_ptr, new_dst, new_segment_id).
-    pub(crate) unsafe fn copy_message(
-        arena: &mut dyn BuilderArena,
-        segment_id: u32,
-        mut cap_table: Option<&mut CapTable>,
         dst: *mut WirePointer,
-        src: *const WirePointer,
-    ) -> (*mut u8, *mut WirePointer, u32) {
+        default: &dyn ReaderArena,
+    ) -> Result<()> {
+        let src = PointerReader::get_root_from_arena(default)?;
+        if src.is_null() {
+            return Ok(());
+        }
         unsafe {
-            match (*src).kind() {
-                WirePointerKind::Struct => {
-                    if (*src).is_null() {
-                        ptr::write_bytes(dst, 0, 1);
-                        (ptr::null_mut(), dst, segment_id)
-                    } else {
-                        let src_ptr = WirePointer::target(src);
-                        let (dst_ptr, dst, segment_id) = allocate(
-                            arena,
-                            cap_table.as_deref_mut(),
-                            dst,
-                            segment_id,
-                            (*src).struct_word_size(),
-                            WirePointerKind::Struct,
-                        );
-                        copy_struct(
-                            arena,
-                            segment_id,
-                            cap_table,
-                            dst_ptr,
-                            src_ptr,
-                            (*src).struct_data_size() as usize,
-                            (*src).struct_ptr_count() as usize,
-                        );
-                        (*dst).set_struct_size_from_pieces(
-                            (*src).struct_data_size(),
-                            (*src).struct_ptr_count(),
-                        );
-                        (dst_ptr, dst, segment_id)
-                    }
+            if let Err(e) = deep_copy_pointee(arena, segment_id, None, dst, src, false) {
+                if !(*dst).is_null() {
+                    zero_object(arena, segment_id, None, dst);
+                    ptr::write_bytes(dst, 0, 1);
                 }
-                WirePointerKind::List => match (*src).list_element_size() {
-                    ElementSize::Void
-                    | ElementSize::Bit
-                    | ElementSize::Byte
-                    | ElementSize::TwoBytes
-                    | ElementSize::FourBytes
-                    | ElementSize::EightBytes => {
-                        let word_count = round_bits_up_to_words(
-                            u64::from((*src).list_element_count())
-                                * u64::from(data_bits_per_element((*src).list_element_size())),
-                        );
-                        let src_ptr = WirePointer::target(src);
-                        let (dst_ptr, dst, segment_id) = allocate(
-                            arena,
-                            cap_table.as_deref_mut(),
-                            dst,
-                            segment_id,
-                            word_count,
-                            WirePointerKind::List,
-                        );
-                        copy_nonoverlapping_check_zero(
-                            src_ptr,
-                            dst_ptr,
-                            word_count as usize * BYTES_PER_WORD,
-                        );
-                        (*dst).set_list_size_and_count(
-                            (*src).list_element_size(),
-                            (*src).list_element_count(),
-                        );
-                        (dst_ptr, dst, segment_id)
-                    }
-
-                    ElementSize::Pointer => {
-                        let src_refs: *const WirePointer = WirePointer::target(src) as _;
-                        let (dst_refs, dst, segment_id) = allocate(
-                            arena,
-                            cap_table.as_deref_mut(),
-                            dst,
-                            segment_id,
-                            (*src).list_element_count(),
-                            WirePointerKind::List,
-                        );
-                        for ii in 0..((*src).list_element_count() as usize) {
-                            copy_message(
-                                arena,
-                                segment_id,
-                                cap_table.as_deref_mut(),
-                                dst_refs.add(ii * BYTES_PER_WORD) as *mut WirePointer,
-                                src_refs.add(ii),
-                            );
-                        }
-                        (*dst).set_list_size_and_count(
-                            ElementSize::Pointer,
-                            (*src).list_element_count(),
-                        );
-                        (dst_refs, dst, segment_id)
-                    }
-                    ElementSize::InlineComposite => {
-                        let src_ptr = WirePointer::target(src);
-                        let (dst_ptr, dst, segment_id) = allocate(
-                            arena,
-                            cap_table.as_deref_mut(),
-                            dst,
-                            segment_id,
-                            (*src).list_inline_composite_word_count() + 1,
-                            WirePointerKind::List,
-                        );
-
-                        (*dst).set_list_inline_composite((*src).list_inline_composite_word_count());
-
-                        let src_tag: *const WirePointer = src_ptr as _;
-                        ptr::copy_nonoverlapping(src_tag, dst_ptr as *mut WirePointer, 1);
-
-                        let mut src_element = src_ptr.add(BYTES_PER_WORD);
-                        let mut dst_element = dst_ptr.add(BYTES_PER_WORD);
-
-                        if (*src_tag).kind() != WirePointerKind::Struct {
-                            panic!("unsupported INLINE_COMPOSITE list");
-                        }
-                        for _ in 0..(*src_tag).inline_composite_list_element_count() {
-                            copy_struct(
-                                arena,
-                                segment_id,
-                                cap_table.as_deref_mut(),
-                                dst_element,
-                                src_element,
-                                (*src_tag).struct_data_size() as usize,
-                                (*src_tag).struct_ptr_count() as usize,
-                            );
-                            src_element = src_element
-                                .add(BYTES_PER_WORD * (*src_tag).struct_word_size() as usize);
-                            dst_element = dst_element
-                                .add(BYTES_PER_WORD * (*src_tag).struct_word_size() as usize);
-                        }
-                        (dst_ptr, dst, segment_id)
-                    }
-                },
-                WirePointerKind::Other => {
-                    panic!("Unchecked message contained an OTHER pointer.")
-                }
-                WirePointerKind::Far => {
-                    panic!("Unchecked message contained a far pointer.")
-                }
+                return Err(e);
             }
         }
+        Ok(())
     }
 
     pub(crate) unsafe fn transfer_pointer(
@@ -1244,41 +1087,19 @@ mod wire_helpers {
     #[inline]
     pub(crate) unsafe fn get_writable_struct_pointer<'a>(
         arena: &'a mut dyn BuilderArena,
-        mut reff: *mut WirePointer,
-        mut segment_id: u32,
+        reff: *mut WirePointer,
+        segment_id: u32,
         mut cap_table: Option<&'a mut CapTable>,
         size: StructSize,
-        default: Option<&'a [crate::Word]>,
     ) -> Result<StructBuilder<'a>> {
         unsafe {
-            let mut ref_target = WirePointer::mut_target(reff);
-
             if (*reff).is_null() {
-                match default {
-                    None => {
-                        return Ok(init_struct_pointer(
-                            arena, reff, segment_id, cap_table, size,
-                        ));
-                    }
-                    Some(d) if (*(d.as_ptr() as *const WirePointer)).is_null() => {
-                        return Ok(init_struct_pointer(
-                            arena, reff, segment_id, cap_table, size,
-                        ));
-                    }
-                    Some(d) => {
-                        let (new_ref_target, new_reff, new_segment_id) = copy_message(
-                            arena,
-                            segment_id,
-                            cap_table.as_deref_mut(),
-                            reff,
-                            d.as_ptr() as *const WirePointer,
-                        );
-                        reff = new_reff;
-                        segment_id = new_segment_id;
-                        ref_target = new_ref_target;
-                    }
-                }
+                return Ok(init_struct_pointer(
+                    arena, reff, segment_id, cap_table, size,
+                ));
             }
+
+            let ref_target = WirePointer::mut_target(reff);
 
             let (old_ptr, old_ref, old_segment_id) =
                 follow_builder_fars(arena, reff, ref_target, segment_id)?;
@@ -1475,11 +1296,10 @@ mod wire_helpers {
     #[inline]
     pub(crate) unsafe fn get_writable_list_pointer<'a>(
         arena: &'a mut dyn BuilderArena,
-        mut orig_ref: *mut WirePointer,
-        mut orig_segment_id: u32,
-        mut cap_table: Option<&'a mut CapTable>,
+        orig_ref: *mut WirePointer,
+        orig_segment_id: u32,
+        cap_table: Option<&'a mut CapTable>,
         element_size: ElementSize,
-        default_value: *const u8,
     ) -> Result<ListBuilder<'a>> {
         unsafe {
             assert!(
@@ -1487,23 +1307,11 @@ mod wire_helpers {
                 "Use get_writable_struct_list_pointer() for struct lists"
             );
 
-            let mut orig_ref_target = WirePointer::mut_target(orig_ref);
-
             if (*orig_ref).is_null() {
-                if default_value.is_null() || (*(default_value as *const WirePointer)).is_null() {
-                    return Ok(ListBuilder::new_default(arena));
-                }
-                let (new_orig_ref_target, new_orig_ref, new_orig_segment_id) = copy_message(
-                    arena,
-                    orig_segment_id,
-                    cap_table.as_deref_mut(),
-                    orig_ref,
-                    default_value as *const WirePointer,
-                );
-                orig_ref_target = new_orig_ref_target;
-                orig_ref = new_orig_ref;
-                orig_segment_id = new_orig_segment_id;
+                return Ok(ListBuilder::new_default(arena));
             }
+
+            let orig_ref_target = WirePointer::mut_target(orig_ref);
 
             // We must verify that the pointer has the right size. Unlike in
             // get_writable_struct_list_pointer(), we never need to "upgrade" the data, because this
@@ -1620,30 +1428,17 @@ mod wire_helpers {
     #[inline]
     pub(crate) unsafe fn get_writable_struct_list_pointer<'a>(
         arena: &'a mut dyn BuilderArena,
-        mut orig_ref: *mut WirePointer,
-        mut orig_segment_id: u32,
+        orig_ref: *mut WirePointer,
+        orig_segment_id: u32,
         mut cap_table: Option<&'a mut CapTable>,
         element_size: StructSize,
-        default_value: *const u8,
     ) -> Result<ListBuilder<'a>> {
         unsafe {
-            let mut orig_ref_target = WirePointer::mut_target(orig_ref);
-
             if (*orig_ref).is_null() {
-                if default_value.is_null() || (*(default_value as *const WirePointer)).is_null() {
-                    return Ok(ListBuilder::new_default(arena));
-                }
-                let (new_orig_ref_target, new_orig_ref, new_orig_segment_id) = copy_message(
-                    arena,
-                    orig_segment_id,
-                    cap_table.as_deref_mut(),
-                    orig_ref,
-                    default_value as *const WirePointer,
-                );
-                orig_ref_target = new_orig_ref_target;
-                orig_ref = new_orig_ref;
-                orig_segment_id = new_orig_segment_id;
+                return Ok(ListBuilder::new_default(arena));
             }
+
+            let orig_ref_target = WirePointer::mut_target(orig_ref);
 
             // We must verify that the pointer has the right size and potentially upgrade it if not.
 
@@ -1940,30 +1735,14 @@ mod wire_helpers {
     #[inline]
     pub(crate) unsafe fn get_writable_text_pointer<'a>(
         arena: &'a mut dyn BuilderArena,
-        mut reff: *mut WirePointer,
-        mut segment_id: u32,
-        default: Option<&'a [crate::Word]>,
+        reff: *mut WirePointer,
+        segment_id: u32,
     ) -> Result<text::Builder<'a>> {
         unsafe {
-            let ref_target = if (*reff).is_null() {
-                match default {
-                    None => return Ok(text::Builder::new(&mut [])),
-                    Some(d) => {
-                        let (new_ref_target, new_reff, new_segment_id) = copy_message(
-                            arena,
-                            segment_id,
-                            Default::default(),
-                            reff,
-                            d.as_ptr() as *const _,
-                        );
-                        reff = new_reff;
-                        segment_id = new_segment_id;
-                        new_ref_target
-                    }
-                }
-            } else {
-                WirePointer::mut_target(reff)
-            };
+            if (*reff).is_null() {
+                return Ok(text::Builder::new(&mut []));
+            }
+            let ref_target = WirePointer::mut_target(reff);
 
             let (ptr, reff, _segment_id) =
                 follow_builder_fars(arena, reff, ref_target, segment_id)?;
@@ -2024,30 +1803,14 @@ mod wire_helpers {
     #[inline]
     pub(crate) unsafe fn get_writable_data_pointer<'a>(
         arena: &'a mut dyn BuilderArena,
-        mut reff: *mut WirePointer,
-        mut segment_id: u32,
-        default: Option<&'a [crate::Word]>,
+        reff: *mut WirePointer,
+        segment_id: u32,
     ) -> Result<data::Builder<'a>> {
         unsafe {
-            let ref_target = if (*reff).is_null() {
-                match default {
-                    None => return Ok(&mut []),
-                    Some(d) => {
-                        let (new_ref_target, new_reff, new_segment_id) = copy_message(
-                            arena,
-                            segment_id,
-                            Default::default(),
-                            reff,
-                            d.as_ptr() as *const _,
-                        );
-                        reff = new_reff;
-                        segment_id = new_segment_id;
-                        new_ref_target
-                    }
-                }
-            } else {
-                WirePointer::mut_target(reff)
-            };
+            if (*reff).is_null() {
+                return Ok(&mut []);
+            }
+            let ref_target = WirePointer::mut_target(reff);
 
             let (ptr, reff, _segment_id) =
                 follow_builder_fars(arena, reff, ref_target, segment_id)?;
@@ -2573,26 +2336,15 @@ mod wire_helpers {
 
     #[inline]
     pub(crate) unsafe fn read_struct_pointer<'a>(
-        mut arena: &'a dyn ReaderArena,
-        mut segment_id: u32,
+        arena: &'a dyn ReaderArena,
+        segment_id: u32,
         cap_table: &'a CapTable,
-        mut reff: *const WirePointer,
-        default: Option<&'a [crate::Word]>,
+        reff: *const WirePointer,
         nesting_limit: i32,
     ) -> Result<StructReader<'a>> {
         unsafe {
             if (*reff).is_null() {
-                match default {
-                    None => return Ok(StructReader::new_default()),
-                    Some(d) if (*(d.as_ptr() as *const WirePointer)).is_null() => {
-                        return Ok(StructReader::new_default());
-                    }
-                    Some(d) => {
-                        reff = d.as_ptr() as *const _;
-                        arena = &super::NULL_ARENA;
-                        segment_id = 0;
-                    }
-                }
+                return Ok(StructReader::new_default());
             }
 
             if nesting_limit <= 0 {
@@ -2664,22 +2416,16 @@ mod wire_helpers {
 
     #[inline]
     pub(crate) unsafe fn read_list_pointer<'a>(
-        mut arena: &'a dyn ReaderArena,
-        mut segment_id: u32,
+        arena: &'a dyn ReaderArena,
+        segment_id: u32,
         cap_table: &'a CapTable,
-        mut reff: *const WirePointer,
-        default_value: *const u8,
+        reff: *const WirePointer,
         expected_element_size: ElementSize,
         nesting_limit: i32,
     ) -> Result<ListReader<'a>> {
         unsafe {
             if (*reff).is_null() {
-                if default_value.is_null() || (*(default_value as *const WirePointer)).is_null() {
-                    return Ok(ListReader::new_default());
-                }
-                reff = default_value as *const _;
-                arena = &super::NULL_ARENA;
-                segment_id = 0;
+                return Ok(ListReader::new_default());
             }
 
             if nesting_limit <= 0 {
@@ -2839,21 +2585,13 @@ mod wire_helpers {
 
     #[inline]
     pub(crate) unsafe fn read_text_pointer<'a>(
-        mut arena: &'a dyn ReaderArena,
-        mut segment_id: u32,
-        mut reff: *const WirePointer,
-        default: Option<&[crate::Word]>,
+        arena: &'a dyn ReaderArena,
+        segment_id: u32,
+        reff: *const WirePointer,
     ) -> Result<text::Reader<'a>> {
         unsafe {
             if (*reff).is_null() {
-                match default {
-                    None => return Ok("".into()),
-                    Some(d) => {
-                        reff = d.as_ptr() as *const WirePointer;
-                        arena = &super::NULL_ARENA;
-                        segment_id = 0;
-                    }
-                }
+                return Ok("".into());
             }
 
             let (ptr, reff, segment_id) = follow_fars(arena, reff, segment_id)?;
@@ -2902,21 +2640,13 @@ mod wire_helpers {
 
     #[inline]
     pub(crate) unsafe fn read_data_pointer<'a>(
-        mut arena: &'a dyn ReaderArena,
-        mut segment_id: u32,
-        mut reff: *const WirePointer,
-        default: Option<&'a [crate::Word]>,
+        arena: &'a dyn ReaderArena,
+        segment_id: u32,
+        reff: *const WirePointer,
     ) -> Result<data::Reader<'a>> {
         unsafe {
             if (*reff).is_null() {
-                match default {
-                    None => return Ok(&[]),
-                    Some(d) => {
-                        reff = d.as_ptr() as *const WirePointer;
-                        arena = &super::NULL_ARENA;
-                        segment_id = 0;
-                    }
-                }
+                return Ok(&[]);
             }
 
             let (ptr, reff, segment_id) = follow_fars(arena, reff, segment_id)?;
@@ -2953,7 +2683,7 @@ fn zero_pointer() -> *const WirePointer {
     &ZERO as *const _ as *const _
 }
 
-static NULL_ARENA: NullArena = NullArena;
+static EMPTY_ARENA: StaticArena = StaticArena::new(&[]);
 
 #[cfg(feature = "alloc")]
 pub type CapTable = alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>>;
@@ -3009,7 +2739,7 @@ pub struct PointerReader<'a> {
 impl<'a> PointerReader<'a> {
     pub(crate) fn new_default<'b>() -> PointerReader<'b> {
         PointerReader {
-            arena: &NULL_ARENA,
+            arena: &EMPTY_ARENA,
             segment_id: 0,
             cap_table: EMPTY_CAP_TABLE,
             pointer: ptr::null(),
@@ -3027,7 +2757,7 @@ impl<'a> PointerReader<'a> {
     #[cfg(test)]
     pub(crate) unsafe fn get_root_unchecked<'b>(location: *const u8) -> PointerReader<'b> {
         PointerReader {
-            arena: &NULL_ARENA,
+            arena: &crate::private::arena::UncheckedArena,
             segment_id: 0,
             cap_table: EMPTY_CAP_TABLE,
             pointer: location as *const _,
@@ -3088,7 +2818,21 @@ impl<'a> PointerReader<'a> {
         }
     }
 
-    pub fn get_struct(self, default: Option<&'a [crate::Word]>) -> Result<StructReader<'a>> {
+    /// If this pointer is null, returns the root pointer of `default`, keeping the
+    /// stricter of the two nesting limits and an empty capability table. Otherwise
+    /// returns `self`.
+    #[inline]
+    pub fn or_default(self, default: &'a dyn ReaderArena) -> Result<Self> {
+        if self.is_null() {
+            let mut reader = PointerReader::get_root_from_arena(default)?;
+            reader.nesting_limit = core::cmp::min(self.nesting_limit, reader.nesting_limit);
+            Ok(reader)
+        } else {
+            Ok(self)
+        }
+    }
+
+    pub fn get_struct(self) -> Result<StructReader<'a>> {
         let reff: *const WirePointer = if self.pointer.is_null() {
             zero_pointer()
         } else {
@@ -3100,21 +2844,12 @@ impl<'a> PointerReader<'a> {
                 self.segment_id,
                 self.cap_table,
                 reff,
-                default,
                 self.nesting_limit,
             )
         }
     }
 
-    pub fn get_list(
-        self,
-        expected_element_size: ElementSize,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<ListReader<'a>> {
-        let default_value: *const u8 = match default {
-            None => core::ptr::null(),
-            Some(d) => d.as_ptr() as *const u8,
-        };
+    pub fn get_list(self, expected_element_size: ElementSize) -> Result<ListReader<'a>> {
         let reff = if self.pointer.is_null() {
             zero_pointer()
         } else {
@@ -3126,29 +2861,28 @@ impl<'a> PointerReader<'a> {
                 self.segment_id,
                 self.cap_table,
                 reff,
-                default_value,
                 expected_element_size,
                 self.nesting_limit,
             )
         }
     }
 
-    pub fn get_text(self, default: Option<&[crate::Word]>) -> Result<text::Reader<'a>> {
+    pub fn get_text(self) -> Result<text::Reader<'a>> {
         let reff = if self.pointer.is_null() {
             zero_pointer()
         } else {
             self.pointer
         };
-        unsafe { wire_helpers::read_text_pointer(self.arena, self.segment_id, reff, default) }
+        unsafe { wire_helpers::read_text_pointer(self.arena, self.segment_id, reff) }
     }
 
-    pub fn get_data(&self, default: Option<&'a [crate::Word]>) -> Result<data::Reader<'a>> {
+    pub fn get_data(&self) -> Result<data::Reader<'a>> {
         let reff = if self.pointer.is_null() {
             zero_pointer()
         } else {
             self.pointer
         };
-        unsafe { wire_helpers::read_data_pointer(self.arena, self.segment_id, reff, default) }
+        unsafe { wire_helpers::read_data_pointer(self.arena, self.segment_id, reff) }
     }
 
     #[cfg(feature = "alloc")]
@@ -3213,11 +2947,19 @@ impl<'a> PointerBuilder<'a> {
         unsafe { (*self.pointer).is_null() }
     }
 
-    pub fn get_struct(
-        self,
-        size: StructSize,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<StructBuilder<'a>> {
+    /// If this pointer is null, deep-copies the root object of `default` into it.
+    /// If copying fails, leaves this pointer null.
+    #[inline]
+    pub fn or_default(self, default: &dyn ReaderArena) -> Result<Self> {
+        if self.is_null() {
+            unsafe {
+                wire_helpers::copy_default(self.arena, self.segment_id, self.pointer, default)?;
+            }
+        }
+        Ok(self)
+    }
+
+    pub fn get_struct(self, size: StructSize) -> Result<StructBuilder<'a>> {
         unsafe {
             wire_helpers::get_writable_struct_pointer(
                 self.arena,
@@ -3225,20 +2967,11 @@ impl<'a> PointerBuilder<'a> {
                 self.segment_id,
                 self.cap_table,
                 size,
-                default,
             )
         }
     }
 
-    pub fn get_list(
-        self,
-        element_size: ElementSize,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<ListBuilder<'a>> {
-        let default_value: *const u8 = match default {
-            None => core::ptr::null(),
-            Some(d) => d.as_ptr() as *const u8,
-        };
+    pub fn get_list(self, element_size: ElementSize) -> Result<ListBuilder<'a>> {
         unsafe {
             wire_helpers::get_writable_list_pointer(
                 self.arena,
@@ -3246,20 +2979,11 @@ impl<'a> PointerBuilder<'a> {
                 self.segment_id,
                 self.cap_table,
                 element_size,
-                default_value,
             )
         }
     }
 
-    pub fn get_struct_list(
-        self,
-        element_size: StructSize,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<ListBuilder<'a>> {
-        let default_value: *const u8 = match default {
-            None => core::ptr::null(),
-            Some(d) => d.as_ptr() as *const u8,
-        };
+    pub fn get_struct_list(self, element_size: StructSize) -> Result<ListBuilder<'a>> {
         unsafe {
             wire_helpers::get_writable_struct_list_pointer(
                 self.arena,
@@ -3267,30 +2991,19 @@ impl<'a> PointerBuilder<'a> {
                 self.segment_id,
                 self.cap_table,
                 element_size,
-                default_value,
             )
         }
     }
 
-    pub fn get_text(self, default: Option<&'a [crate::Word]>) -> Result<text::Builder<'a>> {
+    pub fn get_text(self) -> Result<text::Builder<'a>> {
         unsafe {
-            wire_helpers::get_writable_text_pointer(
-                self.arena,
-                self.pointer,
-                self.segment_id,
-                default,
-            )
+            wire_helpers::get_writable_text_pointer(self.arena, self.pointer, self.segment_id)
         }
     }
 
-    pub fn get_data(self, default: Option<&'a [crate::Word]>) -> Result<data::Builder<'a>> {
+    pub fn get_data(self) -> Result<data::Builder<'a>> {
         unsafe {
-            wire_helpers::get_writable_data_pointer(
-                self.arena,
-                self.pointer,
-                self.segment_id,
-                default,
-            )
+            wire_helpers::get_writable_data_pointer(self.arena, self.pointer, self.segment_id)
         }
     }
 
@@ -3512,7 +3225,7 @@ pub struct StructReader<'a> {
 impl<'a> StructReader<'a> {
     pub(crate) fn new_default<'b>() -> StructReader<'b> {
         StructReader {
-            arena: &NULL_ARENA,
+            arena: &EMPTY_ARENA,
             segment_id: 0,
             cap_table: EMPTY_CAP_TABLE,
             data: ptr::null(),
@@ -3860,7 +3573,7 @@ pub struct ListReader<'a> {
 impl<'a> ListReader<'a> {
     pub(crate) fn new_default<'b>() -> ListReader<'b> {
         ListReader {
-            arena: &NULL_ARENA,
+            arena: &EMPTY_ARENA,
             segment_id: 0,
             cap_table: EMPTY_CAP_TABLE,
             ptr: ptr::null(),

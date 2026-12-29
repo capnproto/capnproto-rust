@@ -440,9 +440,6 @@ pub enum ErrorKind {
     /// Text contains non-utf8 data
     TextContainsNonUtf8Data(core::str::Utf8Error),
 
-    /// Tried to read from null arena
-    TriedToReadFromNullArena,
-
     /// type mismatch
     TypeMismatch,
 
@@ -817,7 +814,6 @@ impl core::fmt::Display for ErrorKind {
             }
             Self::TextBlobMissingNULTerminator => write!(fmt, "Text blob missing NUL terminator."),
             Self::TextContainsNonUtf8Data(e) => write!(fmt, "Text contains non-utf8 data: {e}"),
-            Self::TriedToReadFromNullArena => write!(fmt, "Tried to read from null arena"),
             Self::TypeMismatch => write!(fmt, "type mismatch"),
             Self::UnalignedSegment => write!(
                 fmt,

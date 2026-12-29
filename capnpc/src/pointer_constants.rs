@@ -84,6 +84,35 @@ pub(crate) fn word_array_declaration(
     word_array_declaration_aux(ctx, name, value, value.target_size()?, options)
 }
 
+/// Declares a static arena that holds the default value of a pointer field. Reading the
+/// default through an arena means that its pointers are bounds-checked.
+pub(crate) fn default_arena_declaration(
+    ctx: &GeneratorContext,
+    name: &str,
+    value: any_pointer::Reader,
+) -> ::capnp::Result<FormattedText> {
+    Ok(Branch(vec![
+        Line(fmt!(
+            ctx,
+            "pub(crate) static {}: {capnp}::private::arena::StaticArena = {{",
+            name
+        )),
+        Indent(Box::new(Branch(vec![
+            word_array_declaration(
+                ctx,
+                "WORDS",
+                value,
+                WordArrayDeclarationOptions { pub_crate: false },
+            )?,
+            Line(fmt!(
+                ctx,
+                "{capnp}::private::arena::StaticArena::new(&WORDS)"
+            )),
+        ]))),
+        line("};"),
+    ]))
+}
+
 pub(crate) fn node_word_array_declaration(
     ctx: &GeneratorContext,
     name: &str,
@@ -115,7 +144,7 @@ pub(crate) fn generate_pointer_constant(
             )?,
             Line(fmt!(
                 ctx,
-                "static ARENA: {capnp}::private::arena::GeneratedCodeArena = {capnp}::private::arena::GeneratedCodeArena::new(&WORDS);"
+                "static ARENA: {capnp}::private::arena::StaticArena = {capnp}::private::arena::StaticArena::new(&WORDS);"
             )),
             Line(fmt!(ctx, "{capnp}::constant::Reader::new(&ARENA)")),
         ]))),

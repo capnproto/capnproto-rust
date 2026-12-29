@@ -100,12 +100,9 @@ impl<'a, T> FromPointerReader<'a> for Reader<'a, T>
 where
     T: crate::traits::Owned,
 {
-    fn get_from_pointer(
-        reader: &PointerReader<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Reader<'a, T>> {
+    fn get_from_pointer(reader: &PointerReader<'a>) -> Result<Reader<'a, T>> {
         Ok(Reader {
-            reader: reader.get_list(Pointer, default)?,
+            reader: reader.get_list(Pointer)?,
             marker: ::core::marker::PhantomData,
         })
     }
@@ -119,7 +116,7 @@ where
     /// equal to `len()`.
     pub fn get(self, index: u32) -> Result<T::Reader<'a>> {
         assert!(index < self.len());
-        FromPointerReader::get_from_pointer(&self.reader.get_pointer_element(index), None)
+        FromPointerReader::get_from_pointer(&self.reader.get_pointer_element(index))
     }
 
     /// Gets the element at position `index`. Returns `None` if `index`
@@ -128,7 +125,6 @@ where
         if index < self.len() {
             Some(FromPointerReader::get_from_pointer(
                 &self.reader.get_pointer_element(index),
-                None,
             ))
         } else {
             None
@@ -204,13 +200,10 @@ where
             builder: builder.init_list(Pointer, size),
         }
     }
-    fn get_from_pointer(
-        builder: PointerBuilder<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Builder<'a, T>> {
+    fn get_from_pointer(builder: PointerBuilder<'a>) -> Result<Builder<'a, T>> {
         Ok(Builder {
             marker: ::core::marker::PhantomData,
-            builder: builder.get_list(Pointer, default)?,
+            builder: builder.get_list(Pointer)?,
         })
     }
 }
@@ -223,7 +216,7 @@ where
     /// equal to `len()`.
     pub fn get(self, index: u32) -> Result<T::Builder<'a>> {
         assert!(index < self.len());
-        FromPointerBuilder::get_from_pointer(self.builder.get_pointer_element(index), None)
+        FromPointerBuilder::get_from_pointer(self.builder.get_pointer_element(index))
     }
 
     /// Gets the element at position `index`. Returns `None` if `index`
@@ -232,7 +225,6 @@ where
         if index < self.len() {
             Some(FromPointerBuilder::get_from_pointer(
                 self.builder.get_pointer_element(index),
-                None,
             ))
         } else {
             None

@@ -109,7 +109,7 @@ impl<'a> Reader<'a> {
                         let t1 = if let (true, value::Text(t)) = (p.is_null(), dval) {
                             t?
                         } else {
-                            p.get_text(None)?
+                            p.get_text()?
                         };
                         Ok(dynamic_value::Reader::Text(t1))
                     }
@@ -120,7 +120,7 @@ impl<'a> Reader<'a> {
                         let d1 = if let (true, value::Data(d)) = (p.is_null(), dval) {
                             d?
                         } else {
-                            p.get_data(None)?
+                            p.get_data()?
                         };
                         Ok(dynamic_value::Reader::Data(d1))
                     }
@@ -133,7 +133,7 @@ impl<'a> Reader<'a> {
                         } else {
                             p
                         };
-                        let r = p1.get_struct(None)?;
+                        let r = p1.get_struct()?;
                         Ok(Reader::new(r, schema.into()).into())
                     }
                     (TypeVariant::List(element_type), dval) => {
@@ -145,7 +145,7 @@ impl<'a> Reader<'a> {
                         } else {
                             p
                         };
-                        let l = p1.get_list(element_type.expected_element_size(), None)?;
+                        let l = p1.get_list(element_type.expected_element_size())?;
                         Ok(dynamic_list::Reader::new(l, element_type).into())
                     }
                     (TypeVariant::AnyPointer, value::AnyPointer(a)) => {
@@ -349,7 +349,7 @@ impl<'a> Builder<'a> {
                                 p.set_text(t?);
                             }
                         }
-                        Ok(dynamic_value::Builder::Text(p.get_text(None)?))
+                        Ok(dynamic_value::Builder::Text(p.get_text()?))
                     }
                     (TypeVariant::Data, dval) => {
                         let mut p = self.builder.get_pointer_field(offset as usize);
@@ -360,7 +360,7 @@ impl<'a> Builder<'a> {
                                 p.set_data(d?);
                             }
                         }
-                        Ok(dynamic_value::Builder::Data(p.get_data(None)?))
+                        Ok(dynamic_value::Builder::Data(p.get_data()?))
                     }
                     (TypeVariant::Struct(schema), dval) => {
                         let mut p = self.builder.get_pointer_field(offset as usize);
@@ -372,7 +372,7 @@ impl<'a> Builder<'a> {
                             }
                         }
                         Ok(Builder::new(
-                            p.get_struct(struct_size_from_schema(schema.into())?, None)?,
+                            p.get_struct(struct_size_from_schema(schema.into())?)?,
                             schema.into(),
                         )
                         .into())
@@ -385,9 +385,9 @@ impl<'a> Builder<'a> {
                             }
                         }
                         let l = if let TypeVariant::Struct(ss) = element_type.which() {
-                            p.get_struct_list(struct_size_from_schema(ss.into())?, None)?
+                            p.get_struct_list(struct_size_from_schema(ss.into())?)?
                         } else {
-                            p.get_list(element_type.expected_element_size(), None)?
+                            p.get_list(element_type.expected_element_size())?
                         };
 
                         Ok(dynamic_list::Builder::new(l, element_type).into())

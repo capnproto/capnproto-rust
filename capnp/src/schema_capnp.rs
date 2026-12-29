@@ -2,7 +2,7 @@
 // DO NOT EDIT.
 // source: schema.capnp
 // capnp binary version: 1.1.0
-// capnpc crate version: 0.28.0-alpha
+// capnpc crate version: 0.28.5
 
 pub mod node {
     pub use self::Which::{Annotation, Const, Enum, File, Interface, Struct};
@@ -80,9 +80,8 @@ pub mod node {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -112,10 +111,7 @@ pub mod node {
         }
         #[inline]
         pub fn get_display_name(self) -> crate::Result<crate::text::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_display_name(&self) -> bool {
@@ -135,10 +131,7 @@ pub mod node {
         ) -> crate::Result<
             crate::struct_list::Reader<'a, crate::schema_capnp::node::nested_node::Owned>,
         > {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_nested_nodes(&self) -> bool {
@@ -149,10 +142,7 @@ pub mod node {
             self,
         ) -> crate::Result<crate::struct_list::Reader<'a, crate::schema_capnp::annotation::Owned>>
         {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(2),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(2))
         }
         #[inline]
         pub fn has_annotations(&self) -> bool {
@@ -164,10 +154,7 @@ pub mod node {
         ) -> crate::Result<
             crate::struct_list::Reader<'a, crate::schema_capnp::node::parameter::Owned>,
         > {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(5),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(5))
         }
         #[inline]
         pub fn has_parameters(&self) -> bool {
@@ -246,11 +233,10 @@ pub mod node {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -292,10 +278,7 @@ pub mod node {
         }
         #[inline]
         pub fn get_display_name(self) -> crate::Result<crate::text::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_display_name(
@@ -339,10 +322,7 @@ pub mod node {
         ) -> crate::Result<
             crate::struct_list::Builder<'a, crate::schema_capnp::node::nested_node::Owned>,
         > {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_nested_nodes(
@@ -372,10 +352,7 @@ pub mod node {
             self,
         ) -> crate::Result<crate::struct_list::Builder<'a, crate::schema_capnp::annotation::Owned>>
         {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(2),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(2))
         }
         #[inline]
         pub fn set_annotations(
@@ -459,10 +436,7 @@ pub mod node {
         ) -> crate::Result<
             crate::struct_list::Builder<'a, crate::schema_capnp::node::parameter::Owned>,
         > {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(5),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(5))
         }
         #[inline]
         pub fn set_parameters(
@@ -822,8 +796,8 @@ pub mod node {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -934,9 +908,8 @@ pub mod node {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -964,7 +937,6 @@ pub mod node {
             pub fn get_name(self) -> crate::Result<crate::text::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -1023,11 +995,10 @@ pub mod node {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -1063,7 +1034,6 @@ pub mod node {
             pub fn get_name(self) -> crate::Result<crate::text::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -1145,8 +1115,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -1235,9 +1205,8 @@ pub mod node {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -1265,7 +1234,6 @@ pub mod node {
             pub fn get_name(self) -> crate::Result<crate::text::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -1328,11 +1296,10 @@ pub mod node {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -1368,7 +1335,6 @@ pub mod node {
             pub fn get_name(self) -> crate::Result<crate::text::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -1474,8 +1440,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -1564,9 +1530,8 @@ pub mod node {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -1598,7 +1563,6 @@ pub mod node {
             pub fn get_doc_comment(self) -> crate::Result<crate::text::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -1616,7 +1580,6 @@ pub mod node {
             > {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(1),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -1683,11 +1646,10 @@ pub mod node {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -1731,7 +1693,6 @@ pub mod node {
             pub fn get_doc_comment(self) -> crate::Result<crate::text::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -1765,7 +1726,6 @@ pub mod node {
             > {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(1),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -1952,8 +1912,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -2045,9 +2005,8 @@ pub mod node {
             impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
                 fn get_from_pointer(
                     reader: &crate::private::layout::PointerReader<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
-                    ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                    ::core::result::Result::Ok(reader.get_struct()?.into())
                 }
             }
 
@@ -2075,7 +2034,6 @@ pub mod node {
                 pub fn get_doc_comment(self) -> crate::Result<crate::text::Reader<'a>> {
                     crate::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     )
                 }
                 #[inline]
@@ -2144,14 +2102,10 @@ pub mod node {
                 }
                 fn get_from_pointer(
                     builder: crate::private::layout::PointerBuilder<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
                     ::core::result::Result::Ok(
                         builder
-                            .get_struct(
-                                <Self as crate::traits::HasStructSize>::STRUCT_SIZE,
-                                default,
-                            )?
+                            .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                             .into(),
                     )
                 }
@@ -2187,7 +2141,6 @@ pub mod node {
                 pub fn get_doc_comment(self) -> crate::Result<crate::text::Builder<'a>> {
                     crate::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     )
                 }
                 #[inline]
@@ -2323,8 +2276,8 @@ pub mod node {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -2414,9 +2367,8 @@ pub mod node {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -2474,7 +2426,6 @@ pub mod node {
             {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -2533,11 +2484,10 @@ pub mod node {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -2627,7 +2577,6 @@ pub mod node {
             {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -2824,8 +2773,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -2914,9 +2863,8 @@ pub mod node {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -2947,7 +2895,6 @@ pub mod node {
             {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3006,11 +2953,10 @@ pub mod node {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -3049,7 +2995,6 @@ pub mod node {
             {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3143,8 +3088,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -3233,9 +3178,8 @@ pub mod node {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -3266,7 +3210,6 @@ pub mod node {
             {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3280,7 +3223,6 @@ pub mod node {
             {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(4),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3339,11 +3281,10 @@ pub mod node {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -3382,7 +3323,6 @@ pub mod node {
             {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3418,7 +3358,6 @@ pub mod node {
             > {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(4),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3533,8 +3472,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -3623,9 +3562,8 @@ pub mod node {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -3653,7 +3591,6 @@ pub mod node {
             pub fn get_type(self) -> crate::Result<crate::schema_capnp::type_::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3664,7 +3601,6 @@ pub mod node {
             pub fn get_value(self) -> crate::Result<crate::schema_capnp::value::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(4),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3723,11 +3659,10 @@ pub mod node {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -3763,7 +3698,6 @@ pub mod node {
             pub fn get_type(self) -> crate::Result<crate::schema_capnp::type_::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3792,7 +3726,6 @@ pub mod node {
             pub fn get_value(self) -> crate::Result<crate::schema_capnp::value::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(4),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -3900,8 +3833,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -3990,9 +3923,8 @@ pub mod node {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -4020,7 +3952,6 @@ pub mod node {
             pub fn get_type(self) -> crate::Result<crate::schema_capnp::type_::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -4127,11 +4058,10 @@ pub mod node {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -4167,7 +4097,6 @@ pub mod node {
             pub fn get_type(self) -> crate::Result<crate::schema_capnp::type_::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -4560,8 +4489,8 @@ pub mod node {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -4654,9 +4583,8 @@ pub mod field {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -4682,10 +4610,7 @@ pub mod field {
         }
         #[inline]
         pub fn get_name(self) -> crate::Result<crate::text::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_name(&self) -> bool {
@@ -4700,10 +4625,7 @@ pub mod field {
             self,
         ) -> crate::Result<crate::struct_list::Reader<'a, crate::schema_capnp::annotation::Owned>>
         {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_annotations(&self) -> bool {
@@ -4774,11 +4696,10 @@ pub mod field {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -4812,10 +4733,7 @@ pub mod field {
         }
         #[inline]
         pub fn get_name(self) -> crate::Result<crate::text::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_name(&mut self, value: impl crate::traits::SetterInput<crate::text::Owned>) {
@@ -4847,10 +4765,7 @@ pub mod field {
             self,
         ) -> crate::Result<crate::struct_list::Builder<'a, crate::schema_capnp::annotation::Owned>>
         {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_annotations(
@@ -5067,8 +4982,8 @@ pub mod field {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -5169,9 +5084,8 @@ pub mod field {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -5203,7 +5117,6 @@ pub mod field {
             pub fn get_type(self) -> crate::Result<crate::schema_capnp::type_::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(2),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -5216,7 +5129,6 @@ pub mod field {
             ) -> crate::Result<crate::schema_capnp::value::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -5279,11 +5191,10 @@ pub mod field {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -5327,7 +5238,6 @@ pub mod field {
             pub fn get_type(self) -> crate::Result<crate::schema_capnp::type_::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(2),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -5358,7 +5268,6 @@ pub mod field {
             ) -> crate::Result<crate::schema_capnp::value::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(3),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -5509,8 +5418,8 @@ pub mod field {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -5599,9 +5508,8 @@ pub mod field {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -5681,11 +5589,10 @@ pub mod field {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -5786,8 +5693,8 @@ pub mod field {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -5878,9 +5785,8 @@ pub mod field {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -5964,11 +5870,10 @@ pub mod field {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -6098,8 +6003,8 @@ pub mod field {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -6195,9 +6100,8 @@ pub mod enumerant {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -6223,10 +6127,7 @@ pub mod enumerant {
         }
         #[inline]
         pub fn get_name(self) -> crate::Result<crate::text::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_name(&self) -> bool {
@@ -6241,10 +6142,7 @@ pub mod enumerant {
             self,
         ) -> crate::Result<crate::struct_list::Reader<'a, crate::schema_capnp::annotation::Owned>>
         {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_annotations(&self) -> bool {
@@ -6299,11 +6197,10 @@ pub mod enumerant {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -6337,10 +6234,7 @@ pub mod enumerant {
         }
         #[inline]
         pub fn get_name(self) -> crate::Result<crate::text::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_name(&mut self, value: impl crate::traits::SetterInput<crate::text::Owned>) {
@@ -6372,10 +6266,7 @@ pub mod enumerant {
             self,
         ) -> crate::Result<crate::struct_list::Builder<'a, crate::schema_capnp::annotation::Owned>>
         {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_annotations(
@@ -6498,8 +6389,8 @@ pub mod enumerant {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -6588,9 +6479,8 @@ pub mod superclass {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -6620,10 +6510,7 @@ pub mod superclass {
         }
         #[inline]
         pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_brand(&self) -> bool {
@@ -6678,11 +6565,10 @@ pub mod superclass {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -6724,10 +6610,7 @@ pub mod superclass {
         }
         #[inline]
         pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_brand(
@@ -6832,8 +6715,8 @@ pub mod superclass {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -6922,9 +6805,8 @@ pub mod method {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -6950,10 +6832,7 @@ pub mod method {
         }
         #[inline]
         pub fn get_name(self) -> crate::Result<crate::text::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_name(&self) -> bool {
@@ -6976,10 +6855,7 @@ pub mod method {
             self,
         ) -> crate::Result<crate::struct_list::Reader<'a, crate::schema_capnp::annotation::Owned>>
         {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_annotations(&self) -> bool {
@@ -6987,10 +6863,7 @@ pub mod method {
         }
         #[inline]
         pub fn get_param_brand(self) -> crate::Result<crate::schema_capnp::brand::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(2),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(2))
         }
         #[inline]
         pub fn has_param_brand(&self) -> bool {
@@ -6998,10 +6871,7 @@ pub mod method {
         }
         #[inline]
         pub fn get_result_brand(self) -> crate::Result<crate::schema_capnp::brand::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(3),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(3))
         }
         #[inline]
         pub fn has_result_brand(&self) -> bool {
@@ -7013,10 +6883,7 @@ pub mod method {
         ) -> crate::Result<
             crate::struct_list::Reader<'a, crate::schema_capnp::node::parameter::Owned>,
         > {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(4),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(4))
         }
         #[inline]
         pub fn has_implicit_parameters(&self) -> bool {
@@ -7071,11 +6938,10 @@ pub mod method {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -7109,10 +6975,7 @@ pub mod method {
         }
         #[inline]
         pub fn get_name(self) -> crate::Result<crate::text::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_name(&mut self, value: impl crate::traits::SetterInput<crate::text::Owned>) {
@@ -7160,10 +7023,7 @@ pub mod method {
             self,
         ) -> crate::Result<crate::struct_list::Builder<'a, crate::schema_capnp::annotation::Owned>>
         {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_annotations(
@@ -7189,10 +7049,7 @@ pub mod method {
         }
         #[inline]
         pub fn get_param_brand(self) -> crate::Result<crate::schema_capnp::brand::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(2),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(2))
         }
         #[inline]
         pub fn set_param_brand(
@@ -7215,10 +7072,7 @@ pub mod method {
         }
         #[inline]
         pub fn get_result_brand(self) -> crate::Result<crate::schema_capnp::brand::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(3),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(3))
         }
         #[inline]
         pub fn set_result_brand(
@@ -7245,10 +7099,7 @@ pub mod method {
         ) -> crate::Result<
             crate::struct_list::Builder<'a, crate::schema_capnp::node::parameter::Owned>,
         > {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(4),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(4))
         }
         #[inline]
         pub fn set_implicit_parameters(
@@ -7469,8 +7320,8 @@ pub mod method {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -7564,9 +7415,8 @@ pub mod type_ {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -7664,11 +7514,10 @@ pub mod type_ {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -8134,8 +7983,8 @@ pub mod type_ {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -8262,9 +8111,8 @@ pub mod type_ {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -8292,7 +8140,6 @@ pub mod type_ {
             pub fn get_element_type(self) -> crate::Result<crate::schema_capnp::type_::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -8351,11 +8198,10 @@ pub mod type_ {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -8393,7 +8239,6 @@ pub mod type_ {
             ) -> crate::Result<crate::schema_capnp::type_::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -8483,8 +8328,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -8573,9 +8418,8 @@ pub mod type_ {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -8607,7 +8451,6 @@ pub mod type_ {
             pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -8666,11 +8509,10 @@ pub mod type_ {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -8714,7 +8556,6 @@ pub mod type_ {
             pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -8819,8 +8660,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -8909,9 +8750,8 @@ pub mod type_ {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -8943,7 +8783,6 @@ pub mod type_ {
             pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -9002,11 +8841,10 @@ pub mod type_ {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -9050,7 +8888,6 @@ pub mod type_ {
             pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -9156,8 +8993,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -9246,9 +9083,8 @@ pub mod type_ {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -9280,7 +9116,6 @@ pub mod type_ {
             pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -9339,11 +9174,10 @@ pub mod type_ {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -9387,7 +9221,6 @@ pub mod type_ {
             pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -9493,8 +9326,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -9585,9 +9418,8 @@ pub mod type_ {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -9672,11 +9504,10 @@ pub mod type_ {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -9819,8 +9650,8 @@ pub mod type_ {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -9929,9 +9760,8 @@ pub mod type_ {
             impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
                 fn get_from_pointer(
                     reader: &crate::private::layout::PointerReader<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
-                    ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                    ::core::result::Result::Ok(reader.get_struct()?.into())
                 }
             }
 
@@ -10019,14 +9849,10 @@ pub mod type_ {
                 }
                 fn get_from_pointer(
                     builder: crate::private::layout::PointerBuilder<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
                     ::core::result::Result::Ok(
                         builder
-                            .get_struct(
-                                <Self as crate::traits::HasStructSize>::STRUCT_SIZE,
-                                default,
-                            )?
+                            .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                             .into(),
                     )
                 }
@@ -10196,8 +10022,8 @@ pub mod type_ {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -10298,9 +10124,8 @@ pub mod type_ {
             impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
                 fn get_from_pointer(
                     reader: &crate::private::layout::PointerReader<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
-                    ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                    ::core::result::Result::Ok(reader.get_struct()?.into())
                 }
             }
 
@@ -10386,14 +10211,10 @@ pub mod type_ {
                 }
                 fn get_from_pointer(
                     builder: crate::private::layout::PointerBuilder<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
                     ::core::result::Result::Ok(
                         builder
-                            .get_struct(
-                                <Self as crate::traits::HasStructSize>::STRUCT_SIZE,
-                                default,
-                            )?
+                            .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                             .into(),
                     )
                 }
@@ -10520,8 +10341,8 @@ pub mod type_ {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -10614,9 +10435,8 @@ pub mod type_ {
             impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
                 fn get_from_pointer(
                     reader: &crate::private::layout::PointerReader<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
-                    ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                    ::core::result::Result::Ok(reader.get_struct()?.into())
                 }
             }
 
@@ -10698,14 +10518,10 @@ pub mod type_ {
                 }
                 fn get_from_pointer(
                     builder: crate::private::layout::PointerBuilder<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
                     ::core::result::Result::Ok(
                         builder
-                            .get_struct(
-                                <Self as crate::traits::HasStructSize>::STRUCT_SIZE,
-                                default,
-                            )?
+                            .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                             .into(),
                     )
                 }
@@ -10810,8 +10626,8 @@ pub mod type_ {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -10902,9 +10718,8 @@ pub mod brand {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -10933,10 +10748,7 @@ pub mod brand {
             self,
         ) -> crate::Result<crate::struct_list::Reader<'a, crate::schema_capnp::brand::scope::Owned>>
         {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_scopes(&self) -> bool {
@@ -10991,11 +10803,10 @@ pub mod brand {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -11032,10 +10843,7 @@ pub mod brand {
             self,
         ) -> crate::Result<crate::struct_list::Builder<'a, crate::schema_capnp::brand::scope::Owned>>
         {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_scopes(
@@ -11130,8 +10938,8 @@ pub mod brand {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -11221,9 +11029,8 @@ pub mod brand {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -11264,7 +11071,6 @@ pub mod brand {
                     0 => ::core::result::Result::Ok(Bind(
                         crate::traits::FromPointerReader::get_from_pointer(
                             &self.reader.get_pointer_field(0),
-                            ::core::option::Option::None,
                         ),
                     )),
                     1 => ::core::result::Result::Ok(Inherit(())),
@@ -11323,11 +11129,10 @@ pub mod brand {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -11408,7 +11213,6 @@ pub mod brand {
                     0 => ::core::result::Result::Ok(Bind(
                         crate::traits::FromPointerBuilder::get_from_pointer(
                             self.builder.get_pointer_field(0),
-                            ::core::option::Option::None,
                         ),
                     )),
                     1 => ::core::result::Result::Ok(Inherit(())),
@@ -11513,8 +11317,8 @@ pub mod brand {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -11619,9 +11423,8 @@ pub mod brand {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -11659,7 +11462,6 @@ pub mod brand {
                     1 => ::core::result::Result::Ok(Type(
                         crate::traits::FromPointerReader::get_from_pointer(
                             &self.reader.get_pointer_field(0),
-                            ::core::option::Option::None,
                         ),
                     )),
                     x => ::core::result::Result::Err(crate::NotInSchema(x)),
@@ -11717,11 +11519,10 @@ pub mod brand {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -11791,7 +11592,6 @@ pub mod brand {
                     1 => ::core::result::Result::Ok(Type(
                         crate::traits::FromPointerBuilder::get_from_pointer(
                             self.builder.get_pointer_field(0),
-                            ::core::option::Option::None,
                         ),
                     )),
                     x => ::core::result::Result::Err(crate::NotInSchema(x)),
@@ -11875,8 +11675,8 @@ pub mod brand {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -11977,9 +11777,8 @@ pub mod value {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -12056,13 +11855,11 @@ pub mod value {
                 12 => ::core::result::Result::Ok(Text(
                     crate::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 13 => ::core::result::Result::Ok(Data(
                     crate::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 14 => ::core::result::Result::Ok(List(crate::any_pointer::Reader::new(
@@ -12128,11 +11925,10 @@ pub mod value {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -12331,13 +12127,11 @@ pub mod value {
                 12 => ::core::result::Result::Ok(Text(
                     crate::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 13 => ::core::result::Result::Ok(Data(
                     crate::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 14 => ::core::result::Result::Ok(List(crate::any_pointer::Builder::new(
@@ -12705,8 +12499,8 @@ pub mod value {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -12834,9 +12628,8 @@ pub mod annotation {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -12866,10 +12659,7 @@ pub mod annotation {
         }
         #[inline]
         pub fn get_value(self) -> crate::Result<crate::schema_capnp::value::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_value(&self) -> bool {
@@ -12877,10 +12667,7 @@ pub mod annotation {
         }
         #[inline]
         pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_brand(&self) -> bool {
@@ -12935,11 +12722,10 @@ pub mod annotation {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -12981,10 +12767,7 @@ pub mod annotation {
         }
         #[inline]
         pub fn get_value(self) -> crate::Result<crate::schema_capnp::value::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_value(
@@ -13007,10 +12790,7 @@ pub mod annotation {
         }
         #[inline]
         pub fn get_brand(self) -> crate::Result<crate::schema_capnp::brand::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_brand(
@@ -13137,8 +12917,8 @@ pub mod annotation {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -13279,8 +13059,8 @@ mod element_size {
     ) -> crate::introspect::Type {
         crate::introspect::panic_invalid_annotation_indices(child_index, index)
     }
-    pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-        crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+    pub(crate) static ARENA: crate::private::arena::StaticArena =
+        crate::private::arena::StaticArena::new(&ENCODED_NODE);
 }
 
 pub mod capnp_version {
@@ -13357,9 +13137,8 @@ pub mod capnp_version {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -13444,11 +13223,10 @@ pub mod capnp_version {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -13598,8 +13376,8 @@ pub mod capnp_version {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -13688,9 +13466,8 @@ pub mod code_generator_request {
     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &crate::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -13719,10 +13496,7 @@ pub mod code_generator_request {
             self,
         ) -> crate::Result<crate::struct_list::Reader<'a, crate::schema_capnp::node::Owned>>
         {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_nodes(&self) -> bool {
@@ -13737,10 +13511,7 @@ pub mod code_generator_request {
                 crate::schema_capnp::code_generator_request::requested_file::Owned,
             >,
         > {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_requested_files(&self) -> bool {
@@ -13750,10 +13521,7 @@ pub mod code_generator_request {
         pub fn get_capnp_version(
             self,
         ) -> crate::Result<crate::schema_capnp::capnp_version::Reader<'a>> {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(2),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(2))
         }
         #[inline]
         pub fn has_capnp_version(&self) -> bool {
@@ -13765,10 +13533,7 @@ pub mod code_generator_request {
         ) -> crate::Result<
             crate::struct_list::Reader<'a, crate::schema_capnp::node::source_info::Owned>,
         > {
-            crate::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(3),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(3))
         }
         #[inline]
         pub fn has_source_info(&self) -> bool {
@@ -13823,11 +13588,10 @@ pub mod code_generator_request {
         }
         fn get_from_pointer(
             builder: crate::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [crate::Word]>,
         ) -> crate::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                    .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -13864,10 +13628,7 @@ pub mod code_generator_request {
             self,
         ) -> crate::Result<crate::struct_list::Builder<'a, crate::schema_capnp::node::Owned>>
         {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_nodes(
@@ -13900,10 +13661,7 @@ pub mod code_generator_request {
                 crate::schema_capnp::code_generator_request::requested_file::Owned,
             >,
         > {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_requested_files(
@@ -13937,10 +13695,7 @@ pub mod code_generator_request {
         pub fn get_capnp_version(
             self,
         ) -> crate::Result<crate::schema_capnp::capnp_version::Builder<'a>> {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(2),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(2))
         }
         #[inline]
         pub fn set_capnp_version(
@@ -13967,10 +13722,7 @@ pub mod code_generator_request {
         ) -> crate::Result<
             crate::struct_list::Builder<'a, crate::schema_capnp::node::source_info::Owned>,
         > {
-            crate::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(3),
-                ::core::option::Option::None,
-            )
+            crate::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(3))
         }
         #[inline]
         pub fn set_source_info(
@@ -14129,8 +13881,8 @@ pub mod code_generator_request {
         ) -> crate::introspect::Type {
             crate::introspect::panic_invalid_annotation_indices(child_index, index)
         }
-        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+        pub(crate) static ARENA: crate::private::arena::StaticArena =
+            crate::private::arena::StaticArena::new(&ENCODED_NODE);
         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
             crate::introspect::RawStructSchema::new(
                 &ARENA,
@@ -14218,9 +13970,8 @@ pub mod code_generator_request {
         impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &crate::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -14252,7 +14003,6 @@ pub mod code_generator_request {
             pub fn get_filename(self) -> crate::Result<crate::text::Reader<'a>> {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -14270,7 +14020,6 @@ pub mod code_generator_request {
             > {
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(1),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -14281,7 +14030,6 @@ pub mod code_generator_request {
             pub fn get_file_source_info(self) -> crate::Result<crate::schema_capnp::code_generator_request::requested_file::file_source_info::Reader<'a>>{
                 crate::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(2),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -14340,11 +14088,10 @@ pub mod code_generator_request {
             }
             fn get_from_pointer(
                 builder: crate::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [crate::Word]>,
             ) -> crate::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE, default)?
+                        .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -14388,7 +14135,6 @@ pub mod code_generator_request {
             pub fn get_filename(self) -> crate::Result<crate::text::Builder<'a>> {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -14422,7 +14168,6 @@ pub mod code_generator_request {
             > {
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(1),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -14460,7 +14205,6 @@ pub mod code_generator_request {
             pub fn get_file_source_info(self) -> crate::Result<crate::schema_capnp::code_generator_request::requested_file::file_source_info::Builder<'a>>{
                 crate::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(2),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -14614,8 +14358,8 @@ pub mod code_generator_request {
             ) -> crate::introspect::Type {
                 crate::introspect::panic_invalid_annotation_indices(child_index, index)
             }
-            pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+            pub(crate) static ARENA: crate::private::arena::StaticArena =
+                crate::private::arena::StaticArena::new(&ENCODED_NODE);
             pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                 crate::introspect::RawStructSchema::new(
                     &ARENA,
@@ -14707,9 +14451,8 @@ pub mod code_generator_request {
             impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
                 fn get_from_pointer(
                     reader: &crate::private::layout::PointerReader<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
-                    ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                    ::core::result::Result::Ok(reader.get_struct()?.into())
                 }
             }
 
@@ -14741,7 +14484,6 @@ pub mod code_generator_request {
                 pub fn get_name(self) -> crate::Result<crate::text::Reader<'a>> {
                     crate::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     )
                 }
                 #[inline]
@@ -14802,14 +14544,10 @@ pub mod code_generator_request {
                 }
                 fn get_from_pointer(
                     builder: crate::private::layout::PointerBuilder<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
                     ::core::result::Result::Ok(
                         builder
-                            .get_struct(
-                                <Self as crate::traits::HasStructSize>::STRUCT_SIZE,
-                                default,
-                            )?
+                            .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                             .into(),
                     )
                 }
@@ -14853,7 +14591,6 @@ pub mod code_generator_request {
                 pub fn get_name(self) -> crate::Result<crate::text::Builder<'a>> {
                     crate::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     )
                 }
                 #[inline]
@@ -14957,8 +14694,8 @@ pub mod code_generator_request {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -15051,9 +14788,8 @@ pub mod code_generator_request {
             impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
                 fn get_from_pointer(
                     reader: &crate::private::layout::PointerReader<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
-                    ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                    ::core::result::Result::Ok(reader.get_struct()?.into())
                 }
             }
 
@@ -15081,7 +14817,6 @@ pub mod code_generator_request {
                 pub fn get_identifiers(self) -> crate::Result<crate::struct_list::Reader<'a,crate::schema_capnp::code_generator_request::requested_file::file_source_info::identifier::Owned>>{
                     crate::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     )
                 }
                 #[inline]
@@ -15142,14 +14877,10 @@ pub mod code_generator_request {
                 }
                 fn get_from_pointer(
                     builder: crate::private::layout::PointerBuilder<'a>,
-                    default: ::core::option::Option<&'a [crate::Word]>,
                 ) -> crate::Result<Self> {
                     ::core::result::Result::Ok(
                         builder
-                            .get_struct(
-                                <Self as crate::traits::HasStructSize>::STRUCT_SIZE,
-                                default,
-                            )?
+                            .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                             .into(),
                     )
                 }
@@ -15185,7 +14916,6 @@ pub mod code_generator_request {
                 pub fn get_identifiers(self) -> crate::Result<crate::struct_list::Builder<'a,crate::schema_capnp::code_generator_request::requested_file::file_source_info::identifier::Owned>>{
                     crate::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     )
                 }
                 #[inline]
@@ -15285,8 +15015,8 @@ pub mod code_generator_request {
                 ) -> crate::introspect::Type {
                     crate::introspect::panic_invalid_annotation_indices(child_index, index)
                 }
-                pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                    crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                pub(crate) static ARENA: crate::private::arena::StaticArena =
+                    crate::private::arena::StaticArena::new(&ENCODED_NODE);
                 pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                     crate::introspect::RawStructSchema::new(
                         &ARENA,
@@ -15380,9 +15110,8 @@ pub mod code_generator_request {
                 impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
                     fn get_from_pointer(
                         reader: &crate::private::layout::PointerReader<'a>,
-                        default: ::core::option::Option<&'a [crate::Word]>,
                     ) -> crate::Result<Self> {
-                        ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                        ::core::result::Result::Ok(reader.get_struct()?.into())
                     }
                 }
 
@@ -15483,14 +15212,10 @@ pub mod code_generator_request {
                     }
                     fn get_from_pointer(
                         builder: crate::private::layout::PointerBuilder<'a>,
-                        default: ::core::option::Option<&'a [crate::Word]>,
                     ) -> crate::Result<Self> {
                         ::core::result::Result::Ok(
                             builder
-                                .get_struct(
-                                    <Self as crate::traits::HasStructSize>::STRUCT_SIZE,
-                                    default,
-                                )?
+                                .get_struct(<Self as crate::traits::HasStructSize>::STRUCT_SIZE)?
                                 .into(),
                         )
                     }
@@ -15673,8 +15398,8 @@ pub mod code_generator_request {
                     ) -> crate::introspect::Type {
                         crate::introspect::panic_invalid_annotation_indices(child_index, index)
                     }
-                    pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                        crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                    pub(crate) static ARENA: crate::private::arena::StaticArena =
+                        crate::private::arena::StaticArena::new(&ENCODED_NODE);
                     pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                         crate::introspect::RawStructSchema::new(
                             &ARENA,
@@ -15775,9 +15500,8 @@ pub mod code_generator_request {
                     impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
                         fn get_from_pointer(
                             reader: &crate::private::layout::PointerReader<'a>,
-                            default: ::core::option::Option<&'a [crate::Word]>,
                         ) -> crate::Result<Self> {
-                            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                            ::core::result::Result::Ok(reader.get_struct()?.into())
                         }
                     }
 
@@ -15868,13 +15592,11 @@ pub mod code_generator_request {
                         }
                         fn get_from_pointer(
                             builder: crate::private::layout::PointerBuilder<'a>,
-                            default: ::core::option::Option<&'a [crate::Word]>,
                         ) -> crate::Result<Self> {
                             ::core::result::Result::Ok(
                                 builder
                                     .get_struct(
                                         <Self as crate::traits::HasStructSize>::STRUCT_SIZE,
-                                        default,
                                     )?
                                     .into(),
                             )
@@ -16008,8 +15730,8 @@ pub mod code_generator_request {
                         ) -> crate::introspect::Type {
                             crate::introspect::panic_invalid_annotation_indices(child_index, index)
                         }
-                        pub(crate) static ARENA: crate::private::arena::GeneratedCodeArena =
-                            crate::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);
+                        pub(crate) static ARENA: crate::private::arena::StaticArena =
+                            crate::private::arena::StaticArena::new(&ENCODED_NODE);
                         pub(crate) static RAW_SCHEMA: crate::introspect::RawStructSchema =
                             crate::introspect::RawStructSchema::new(
                                 &ARENA,

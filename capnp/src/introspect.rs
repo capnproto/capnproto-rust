@@ -207,7 +207,7 @@ primitive_introspect!(f64, Float64);
 #[derive(Copy, Clone)]
 pub struct RawStructSchema {
     /// The Node (as defined in schema.capnp), as a single segment message.
-    pub(crate) arena: &'static crate::private::arena::GeneratedCodeArena,
+    pub(crate) arena: &'static crate::private::arena::StaticArena,
 
     /// Indices (not ordinals) of fields that don't have a discriminant value.
     pub(crate) nonunion_members: &'static [u16],
@@ -222,7 +222,7 @@ pub struct RawStructSchema {
 impl RawStructSchema {
     /// Constructs a new `RawStructSchema`.
     pub const fn new(
-        arena: &'static crate::private::arena::GeneratedCodeArena,
+        arena: &'static crate::private::arena::StaticArena,
         nonunion_members: &'static [u16],
         members_by_discriminant: &'static [u16],
         members_by_name: &'static [u16],
@@ -292,7 +292,7 @@ impl From<StructSchema> for RawBrandedStructSchema {
 #[derive(Clone, Copy)]
 pub struct RawEnumSchema {
     /// The Node (as defined in schema.capnp), as a single segment message.
-    pub(crate) arena: &'static crate::private::arena::GeneratedCodeArena,
+    pub(crate) arena: &'static crate::private::arena::StaticArena,
 
     /// Map from (maybe enumerant index, annotation index) to the Type
     /// of the value held by that annotation.
@@ -308,7 +308,7 @@ impl core::cmp::PartialEq for RawEnumSchema {
 impl core::cmp::Eq for RawEnumSchema {}
 impl core::hash::Hash for RawEnumSchema {
     fn hash<H: ::core::hash::Hasher>(&self, state: &mut H) {
-        (self.arena as *const crate::private::arena::GeneratedCodeArena).hash(state);
+        (self.arena as *const crate::private::arena::StaticArena).hash(state);
     }
 }
 
@@ -321,7 +321,7 @@ impl core::fmt::Debug for RawEnumSchema {
 impl RawEnumSchema {
     /// Constructs a new `RawEnumSchema`.
     pub const fn new(
-        arena: &'static crate::private::arena::GeneratedCodeArena,
+        arena: &'static crate::private::arena::StaticArena,
         annotation_types: fn(Option<u16>, u32) -> Type,
     ) -> Self {
         Self {

@@ -804,29 +804,32 @@ fn render_getter(
                 | (type_::Data(()), value::Data(_))
                 | (type_::List(_), value::List(_))
                 | (type_::Struct(_), value::Struct(_)) => {
-                    let default = if reg_field.get_had_explicit_default() {
-                        default_decl = Some(crate::pointer_constants::word_array_declaration(
+                    if reg_field.get_had_explicit_default() {
+                        default_decl = Some(crate::pointer_constants::default_arena_declaration(
                             ctx,
                             &default_name,
                             ::capnp::raw::get_struct_pointer_section(default_value).get(0),
-                            crate::pointer_constants::WordArrayDeclarationOptions {
-                                pub_crate: true,
-                            },
                         )?);
-                        format!("::core::option::Option::Some(&_private::{default_name}[..])")
-                    } else {
-                        "::core::option::Option::None".to_string()
-                    };
-
-                    if is_reader {
+                        if is_reader {
+                            fmt!(
+                                ctx,
+                                "self.{member}.get_pointer_field({offset}).or_default(&_private::{default_name}).and_then(|p| {capnp}::traits::FromPointerReader::get_from_pointer(&p))"
+                            )
+                        } else {
+                            fmt!(
+                                ctx,
+                                "self.{member}.get_pointer_field({offset}).or_default(&_private::{default_name}).and_then({capnp}::traits::FromPointerBuilder::get_from_pointer)"
+                            )
+                        }
+                    } else if is_reader {
                         fmt!(
                             ctx,
-                            "{capnp}::traits::FromPointerReader::get_from_pointer(&self.{member}.get_pointer_field({offset}), {default})"
+                            "{capnp}::traits::FromPointerReader::get_from_pointer(&self.{member}.get_pointer_field({offset}))"
                         )
                     } else {
                         fmt!(
                             ctx,
-                            "{capnp}::traits::FromPointerBuilder::get_from_pointer(self.{member}.get_pointer_field({offset}), {default})"
+                            "{capnp}::traits::FromPointerBuilder::get_from_pointer(self.{member}.get_pointer_field({offset}))"
                         )
                     }
                 }
@@ -847,12 +850,12 @@ fn render_getter(
                     } else if is_reader {
                         fmt!(
                             ctx,
-                            "{capnp}::traits::FromPointerReader::get_from_pointer(&self.{member}.get_pointer_field({offset}), ::core::option::Option::None)"
+                            "{capnp}::traits::FromPointerReader::get_from_pointer(&self.{member}.get_pointer_field({offset}))"
                         )
                     } else {
                         fmt!(
                             ctx,
-                            "{capnp}::traits::FromPointerBuilder::get_from_pointer(self.{member}.get_pointer_field({offset}), ::core::option::Option::None)"
+                            "{capnp}::traits::FromPointerBuilder::get_from_pointer(self.{member}.get_pointer_field({offset}))"
                         )
                     }
                 }
@@ -1763,7 +1766,7 @@ fn generate_node(
             // `static` instead of `const` so that this has a fixed memory address
             // and we can check equality of `RawStructSchema` values by comparing pointers.
             private_mod_interior.push(Branch(vec![
-                Line(fmt!(ctx, "pub(crate) static ARENA: {capnp}::private::arena::GeneratedCodeArena = {capnp}::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);")),
+                Line(fmt!(ctx, "pub(crate) static ARENA: {capnp}::private::arena::StaticArena = {capnp}::private::arena::StaticArena::new(&ENCODED_NODE);")),
                 Line(fmt!(ctx,"pub(crate) static RAW_SCHEMA: {capnp}::introspect::RawStructSchema = {capnp}::introspect::RawStructSchema::new(")),
                 indent(vec![
                     Line("&ARENA,".into()),
@@ -1900,11 +1903,11 @@ fn generate_node(
                     line("}"),
                     Line(fmt!(
                         ctx,
-                        "fn get_from_pointer(builder: {capnp}::private::layout::PointerBuilder<'a>, default: ::core::option::Option<&'a [{capnp}::Word]>) -> {capnp}::Result<Self> {{"
+                        "fn get_from_pointer(builder: {capnp}::private::layout::PointerBuilder<'a>) -> {capnp}::Result<Self> {{"
                     )),
                     indent(Line(fmt!(
                         ctx,
-                        "::core::result::Result::Ok(builder.get_struct(<Self as {capnp}::traits::HasStructSize>::STRUCT_SIZE, default)?.into())"
+                        "::core::result::Result::Ok(builder.get_struct(<Self as {capnp}::traits::HasStructSize>::STRUCT_SIZE)?.into())"
                     ))),
                     line("}"),
                 ]),
@@ -1994,8 +1997,8 @@ fn generate_node(
                 Line(fmt!(ctx,"impl <'a,{0}> {capnp}::traits::FromPointerReader<'a> for Reader<'a,{0}> {1} {{",
                     params.params, params.where_clause)),
                 indent(vec![
-                    Line(fmt!(ctx,"fn get_from_pointer(reader: &{capnp}::private::layout::PointerReader<'a>, default: ::core::option::Option<&'a [{capnp}::Word]>) -> {capnp}::Result<Self> {{")),
-                    indent(line("::core::result::Result::Ok(reader.get_struct(default)?.into())")),
+                    Line(fmt!(ctx,"fn get_from_pointer(reader: &{capnp}::private::layout::PointerReader<'a>) -> {capnp}::Result<Self> {{")),
+                    indent(line("::core::result::Result::Ok(reader.get_struct()?.into())")),
                     line("}")
                 ]),
                 line("}"),
@@ -2258,7 +2261,7 @@ fn generate_node(
                         crate::pointer_constants::WordArrayDeclarationOptions { pub_crate: true },
                     )?,
                     generate_get_annotation_types(ctx, *node_reader, &params)?,
-                    Line(fmt!(ctx, "pub(crate) static ARENA: {capnp}::private::arena::GeneratedCodeArena = {capnp}::private::arena::GeneratedCodeArena::new(&ENCODED_NODE);")),
+                    Line(fmt!(ctx, "pub(crate) static ARENA: {capnp}::private::arena::StaticArena = {capnp}::private::arena::StaticArena::new(&ENCODED_NODE);")),
                 ]),
                 Line("}".into()),
             ]));
@@ -2472,7 +2475,7 @@ fn generate_node(
                 Line(fmt!(ctx,"impl <'a,{0}> {capnp}::traits::FromPointerReader<'a> for Client<{0}> {1} {{",
                     params.params, params.where_clause)),
                 indent(vec![
-                        Line(fmt!(ctx,"fn get_from_pointer(reader: &{capnp}::private::layout::PointerReader<'a>, _default: ::core::option::Option<&'a [{capnp}::Word]>) -> {capnp}::Result<Self> {{")),
+                        Line(fmt!(ctx,"fn get_from_pointer(reader: &{capnp}::private::layout::PointerReader<'a>) -> {capnp}::Result<Self> {{")),
                         indent(Line(fmt!(ctx,"::core::result::Result::Ok({capnp}::capability::FromClientHook::new(reader.get_capability()?))"))),
                         line("}")]),
                 line("}")]));
@@ -2484,7 +2487,7 @@ fn generate_node(
                             Line(fmt!(ctx,"fn init_pointer(_builder: {capnp}::private::layout::PointerBuilder<'a>, _size: u32) -> Self {{")),
                             indent(line("unimplemented!()")),
                             line("}"),
-                            Line(fmt!(ctx,"fn get_from_pointer(builder: {capnp}::private::layout::PointerBuilder<'a>, _default: ::core::option::Option<&'a [{capnp}::Word]>) -> {capnp}::Result<Self> {{")),
+                            Line(fmt!(ctx,"fn get_from_pointer(builder: {capnp}::private::layout::PointerBuilder<'a>) -> {capnp}::Result<Self> {{")),
                             indent(Line(fmt!(ctx,"::core::result::Result::Ok({capnp}::capability::FromClientHook::new(builder.get_capability()?))"))),
                             line("}")]),
                 line("}"),

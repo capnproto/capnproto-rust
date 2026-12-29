@@ -70,12 +70,9 @@ impl<'a> Reader<'a> {
 }
 
 impl<'a> FromPointerReader<'a> for Reader<'a> {
-    fn get_from_pointer(
-        reader: &PointerReader<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Reader<'a>> {
+    fn get_from_pointer(reader: &PointerReader<'a>) -> Result<Reader<'a>> {
         Ok(Reader {
-            reader: reader.get_list(Pointer, default)?,
+            reader: reader.get_list(Pointer)?,
         })
     }
 }
@@ -91,14 +88,14 @@ impl<'a> Reader<'a> {
     /// greater than or equal to `len()`.
     pub fn get(self, index: u32) -> Result<crate::text::Reader<'a>> {
         assert!(index < self.len());
-        self.reader.get_pointer_element(index).get_text(None)
+        self.reader.get_pointer_element(index).get_text()
     }
 
     /// Gets the `text::Reader` at position `index`. Returns `None` if `index`
     /// is greater than or equal to `len()`.
     pub fn try_get(self, index: u32) -> Option<Result<crate::text::Reader<'a>>> {
         if index < self.len() {
-            Some(self.reader.get_pointer_element(index).get_text(None))
+            Some(self.reader.get_pointer_element(index).get_text())
         } else {
             None
         }
@@ -160,12 +157,9 @@ impl<'a> FromPointerBuilder<'a> for Builder<'a> {
             builder: builder.init_list(Pointer, size),
         }
     }
-    fn get_from_pointer(
-        builder: PointerBuilder<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Builder<'a>> {
+    fn get_from_pointer(builder: PointerBuilder<'a>) -> Result<Builder<'a>> {
         Ok(Builder {
-            builder: builder.get_list(Pointer, default)?,
+            builder: builder.get_list(Pointer)?,
         })
     }
 }
@@ -175,14 +169,14 @@ impl<'a> Builder<'a> {
     /// greater than or equal to `len()`.
     pub fn get(self, index: u32) -> Result<crate::text::Builder<'a>> {
         assert!(index < self.len());
-        self.builder.get_pointer_element(index).get_text(None)
+        self.builder.get_pointer_element(index).get_text()
     }
 
     /// Gets the `text::Builder` at position `index`. Returns `None` if `index`
     /// is greater than or equal to `len()`.
     pub fn try_get(self, index: u32) -> Option<Result<crate::text::Builder<'a>>> {
         if index < self.len() {
-            Some(self.builder.get_pointer_element(index).get_text(None))
+            Some(self.builder.get_pointer_element(index).get_text())
         } else {
             None
         }

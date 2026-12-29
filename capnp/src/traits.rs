@@ -42,10 +42,7 @@ pub trait IntoInternalListReader<'a> {
 }
 
 pub trait FromPointerReader<'a>: Sized {
-    fn get_from_pointer(
-        reader: &PointerReader<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Self>;
+    fn get_from_pointer(reader: &PointerReader<'a>) -> Result<Self>;
 }
 
 /// A trait to encode relationships between readers and builders.
@@ -74,10 +71,7 @@ pub trait Pipelined {
 
 pub trait FromPointerBuilder<'a>: Sized {
     fn init_pointer(builder: PointerBuilder<'a>, length: u32) -> Self;
-    fn get_from_pointer(
-        builder: PointerBuilder<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Self>;
+    fn get_from_pointer(builder: PointerBuilder<'a>) -> Result<Self>;
 }
 
 /// A trait marking types that can be passed as inputs to setter methods.

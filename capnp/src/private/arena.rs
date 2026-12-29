@@ -532,11 +532,14 @@ where
     }
 }
 
-pub struct NullArena;
+/// An arena that does no bounds checking, for tests that read from a trusted raw pointer.
+#[cfg(test)]
+pub(crate) struct UncheckedArena;
 
-unsafe impl ReaderArena for NullArena {
-    fn get_segment(&self, _id: u32) -> Result<(*const u8, u32)> {
-        Err(Error::from_kind(ErrorKind::TriedToReadFromNullArena))
+#[cfg(test)]
+unsafe impl ReaderArena for UncheckedArena {
+    fn get_segment(&self, id: u32) -> Result<(*const u8, u32)> {
+        Err(Error::from_kind(ErrorKind::InvalidSegmentId(id)))
     }
 
     unsafe fn check_offset(
@@ -566,22 +569,22 @@ unsafe impl ReaderArena for NullArena {
     }
 }
 
-/// An arena designed for the specific case of reading messages from single-segment
-/// `Word` arrays in generated code, including constants and raw schema nodes. Performs
-/// bounds checking, so its constructor does not need to be marked `unsafe`. Does
-/// *not* enforce a read limit or a nesting limit.
-pub struct GeneratedCodeArena {
+/// An arena backed by a static single-segment `Word` slice, used for trusted static
+/// data such as generated constants, default values, raw schema nodes, and empty
+/// default readers. Performs bounds checking, so its constructor does not need to be
+/// marked `unsafe`. Does *not* enforce a read limit or a nesting limit.
+pub struct StaticArena {
     words: &'static [crate::Word],
 }
 
-impl GeneratedCodeArena {
+impl StaticArena {
     pub const fn new(words: &'static [crate::Word]) -> Self {
         assert!((words.len() as u64) < u32::MAX as u64);
         Self { words }
     }
 }
 
-unsafe impl ReaderArena for GeneratedCodeArena {
+unsafe impl ReaderArena for StaticArena {
     fn get_segment(&self, id: u32) -> Result<(*const u8, u32)> {
         if id == 0 {
             Ok((

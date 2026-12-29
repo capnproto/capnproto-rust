@@ -20,7 +20,7 @@ fn get_data_field_overflow() {
     // (usize::MAX + 1) wraps to 0 in release, bypassing bounds check → OOB read
     let val: u64 = sr
         .get_pointer_field(0)
-        .get_struct(None)
+        .get_struct()
         .unwrap()
         .get_data_field(usize::MAX);
     std::hint::black_box(val);

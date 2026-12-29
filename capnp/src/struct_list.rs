@@ -106,12 +106,9 @@ impl<'a, T> FromPointerReader<'a> for Reader<'a, T>
 where
     T: crate::traits::OwnedStruct,
 {
-    fn get_from_pointer(
-        reader: &PointerReader<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Reader<'a, T>> {
+    fn get_from_pointer(reader: &PointerReader<'a>) -> Result<Reader<'a, T>> {
         Ok(Reader {
-            reader: reader.get_list(InlineComposite, default)?,
+            reader: reader.get_list(InlineComposite)?,
             marker: PhantomData,
         })
     }
@@ -223,13 +220,10 @@ where
             builder: builder.init_struct_list(size, T::Builder::STRUCT_SIZE),
         }
     }
-    fn get_from_pointer(
-        builder: PointerBuilder<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Builder<'a, T>> {
+    fn get_from_pointer(builder: PointerBuilder<'a>) -> Result<Builder<'a, T>> {
         Ok(Builder {
             marker: PhantomData,
-            builder: builder.get_struct_list(T::Builder::STRUCT_SIZE, default)?,
+            builder: builder.get_struct_list(T::Builder::STRUCT_SIZE)?,
         })
     }
 }

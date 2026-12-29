@@ -130,11 +130,8 @@ impl<'a> TryFrom<Reader<'a>> for &'a str {
 }
 
 impl<'a> crate::traits::FromPointerReader<'a> for Reader<'a> {
-    fn get_from_pointer(
-        reader: &crate::private::layout::PointerReader<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Reader<'a>> {
-        reader.get_text(default)
+    fn get_from_pointer(reader: &crate::private::layout::PointerReader<'a>) -> Result<Reader<'a>> {
+        reader.get_text()
     }
 }
 
@@ -300,9 +297,8 @@ impl<'a> crate::traits::FromPointerBuilder<'a> for Builder<'a> {
     }
     fn get_from_pointer(
         builder: crate::private::layout::PointerBuilder<'a>,
-        default: Option<&'a [crate::Word]>,
     ) -> Result<Builder<'a>> {
-        builder.get_text(default)
+        builder.get_text()
     }
 }
 
