@@ -93,16 +93,16 @@ impl<'a> Reader<'a> {
             )
             .into()),
             TypeVariant::Text => Ok(dynamic_value::Reader::Text(
-                self.reader.get_pointer_element(index).get_text(None)?,
+                self.reader.get_pointer_element(index).get_text()?,
             )),
             TypeVariant::Data => Ok(dynamic_value::Reader::Data(
-                self.reader.get_pointer_element(index).get_data(None)?,
+                self.reader.get_pointer_element(index).get_data()?,
             )),
             TypeVariant::List(element_type) => Ok(Reader {
                 reader: self
                     .reader
                     .get_pointer_element(index)
-                    .get_list(element_type.expected_element_size(), None)?,
+                    .get_list(element_type.expected_element_size())?,
                 element_type,
             }
             .into()),
@@ -230,20 +230,17 @@ impl<'a> Builder<'a> {
             )
             .into()),
             TypeVariant::Text => Ok(dynamic_value::Builder::Text(
-                self.builder.get_pointer_element(index).get_text(None)?,
+                self.builder.get_pointer_element(index).get_text()?,
             )),
             TypeVariant::Data => Ok(dynamic_value::Builder::Data(
-                self.builder.get_pointer_element(index).get_data(None)?,
+                self.builder.get_pointer_element(index).get_data()?,
             )),
             TypeVariant::List(element_type) => {
                 let p = self.builder.get_pointer_element(index);
                 let builder = if let TypeVariant::Struct(ss) = element_type.which() {
-                    p.get_struct_list(
-                        crate::dynamic_struct::struct_size_from_schema(ss.into())?,
-                        None,
-                    )?
+                    p.get_struct_list(crate::dynamic_struct::struct_size_from_schema(ss.into())?)?
                 } else {
-                    p.get_list(element_type.expected_element_size(), None)?
+                    p.get_list(element_type.expected_element_size())?
                 };
                 Ok(Builder {
                     builder,

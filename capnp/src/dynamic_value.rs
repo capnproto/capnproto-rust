@@ -48,12 +48,11 @@ impl<'a> Reader<'a> {
             (value::Text(t), _) => Ok(Reader::Text(t?)),
             (value::Data(d), _) => Ok(Reader::Data(d?)),
             (value::Struct(d), TypeVariant::Struct(schema)) => Ok(Reader::Struct(
-                dynamic_struct::Reader::new(d.reader.get_struct(None)?, schema.into()),
+                dynamic_struct::Reader::new(d.reader.get_struct()?, schema.into()),
             )),
             (value::List(l), TypeVariant::List(element_type)) => {
                 Ok(Reader::List(dynamic_list::Reader::new(
-                    l.reader
-                        .get_list(element_type.expected_element_size(), None)?,
+                    l.reader.get_list(element_type.expected_element_size())?,
                     element_type,
                 )))
             }

@@ -69,7 +69,7 @@ impl<'a> Reader<'a> {
 
     #[inline]
     pub fn get_as<T: FromPointerReader<'a>>(&self) -> Result<T> {
-        FromPointerReader::get_from_pointer(&self.reader, None)
+        FromPointerReader::get_from_pointer(&self.reader)
     }
 
     #[cfg(feature = "alloc")]
@@ -90,7 +90,7 @@ impl<'a> Reader<'a> {
             match *op {
                 PipelineOp::Noop => {}
                 PipelineOp::GetPointerField(idx) => {
-                    pointer = pointer.get_struct(None)?.get_pointer_field(idx as usize);
+                    pointer = pointer.get_struct()?.get_pointer_field(idx as usize);
                 }
             }
         }
@@ -100,13 +100,7 @@ impl<'a> Reader<'a> {
 }
 
 impl<'a> FromPointerReader<'a> for Reader<'a> {
-    fn get_from_pointer(
-        reader: &PointerReader<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Reader<'a>> {
-        if default.is_some() {
-            panic!("Unsupported: any_pointer with a default value.");
-        }
+    fn get_from_pointer(reader: &PointerReader<'a>) -> Result<Reader<'a>> {
         Ok(Reader { reader: *reader })
     }
 }
@@ -154,7 +148,7 @@ impl<'a> Builder<'a> {
     }
 
     pub fn get_as<T: FromPointerBuilder<'a>>(self) -> Result<T> {
-        FromPointerBuilder::get_from_pointer(self.builder, None)
+        FromPointerBuilder::get_from_pointer(self.builder)
     }
 
     pub fn init_as<T: FromPointerBuilder<'a>>(self) -> T {
@@ -194,13 +188,7 @@ impl<'a> FromPointerBuilder<'a> for Builder<'a> {
         }
         Builder { builder }
     }
-    fn get_from_pointer(
-        builder: PointerBuilder<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Builder<'a>> {
-        if default.is_some() {
-            panic!("AnyPointer defaults are unsupported")
-        }
+    fn get_from_pointer(builder: PointerBuilder<'a>) -> Result<Builder<'a>> {
         Ok(Builder { builder })
     }
 }

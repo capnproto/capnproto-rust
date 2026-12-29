@@ -105,12 +105,9 @@ impl<'a, T> FromPointerReader<'a> for Reader<'a, T>
 where
     T: FromClientHook,
 {
-    fn get_from_pointer(
-        reader: &PointerReader<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Reader<'a, T>> {
+    fn get_from_pointer(reader: &PointerReader<'a>) -> Result<Reader<'a, T>> {
         Ok(Reader {
-            reader: reader.get_list(Pointer, default)?,
+            reader: reader.get_list(Pointer)?,
             marker: PhantomData,
         })
     }
@@ -212,13 +209,10 @@ where
             builder: builder.init_list(Pointer, size),
         }
     }
-    fn get_from_pointer(
-        builder: PointerBuilder<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Builder<'a, T>> {
+    fn get_from_pointer(builder: PointerBuilder<'a>) -> Result<Builder<'a, T>> {
         Ok(Builder {
             marker: PhantomData,
-            builder: builder.get_list(Pointer, default)?,
+            builder: builder.get_list(Pointer)?,
         })
     }
 }

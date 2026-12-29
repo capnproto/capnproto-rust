@@ -91,12 +91,9 @@ impl<'a> IndexMove<u32, Result<crate::any_pointer::Reader<'a>>> for Reader<'a> {
 }
 
 impl<'a> FromPointerReader<'a> for Reader<'a> {
-    fn get_from_pointer(
-        reader: &PointerReader<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Reader<'a>> {
+    fn get_from_pointer(reader: &PointerReader<'a>) -> Result<Reader<'a>> {
         Ok(Reader {
-            reader: reader.get_list(Pointer, default)?,
+            reader: reader.get_list(Pointer)?,
         })
     }
 }
@@ -159,12 +156,9 @@ impl<'a> FromPointerBuilder<'a> for Builder<'a> {
         }
     }
 
-    fn get_from_pointer(
-        builder: PointerBuilder<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Builder<'a>> {
+    fn get_from_pointer(builder: PointerBuilder<'a>) -> Result<Builder<'a>> {
         Ok(Builder {
-            builder: builder.get_list(Pointer, default)?,
+            builder: builder.get_list(Pointer)?,
         })
     }
 }

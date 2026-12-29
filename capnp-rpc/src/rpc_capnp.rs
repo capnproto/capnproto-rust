@@ -2,7 +2,7 @@
 // DO NOT EDIT.
 // source: rpc.capnp
 // capnp binary version: 1.1.0
-// capnpc crate version: 0.28.0-alpha
+// capnpc crate version: 0.28.5
 
 pub mod message {
     pub use self::Which::{
@@ -83,9 +83,8 @@ pub mod message {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -220,43 +219,36 @@ pub mod message {
                 0 => ::core::result::Result::Ok(Unimplemented(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 1 => ::core::result::Result::Ok(Abort(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 2 => ::core::result::Result::Ok(Call(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 3 => ::core::result::Result::Ok(Return(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 4 => ::core::result::Result::Ok(Finish(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 5 => ::core::result::Result::Ok(Resolve(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 6 => ::core::result::Result::Ok(Release(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 7 => ::core::result::Result::Ok(ObsoleteSave(::capnp::any_pointer::Reader::new(
@@ -265,7 +257,6 @@ pub mod message {
                 8 => ::core::result::Result::Ok(Bootstrap(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 9 => ::core::result::Result::Ok(ObsoleteDelete(::capnp::any_pointer::Reader::new(
@@ -274,31 +265,26 @@ pub mod message {
                 10 => ::core::result::Result::Ok(Provide(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 11 => ::core::result::Result::Ok(Accept(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 12 => ::core::result::Result::Ok(Join(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 13 => ::core::result::Result::Ok(Disembargo(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 14 => ::core::result::Result::Ok(ThirdPartyAnswer(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -353,14 +339,10 @@ pub mod message {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -738,43 +720,36 @@ pub mod message {
                 0 => ::core::result::Result::Ok(Unimplemented(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 1 => ::core::result::Result::Ok(Abort(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 2 => ::core::result::Result::Ok(Call(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 3 => ::core::result::Result::Ok(Return(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 4 => ::core::result::Result::Ok(Finish(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 5 => ::core::result::Result::Ok(Resolve(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 6 => ::core::result::Result::Ok(Release(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 7 => ::core::result::Result::Ok(ObsoleteSave(::capnp::any_pointer::Builder::new(
@@ -783,7 +758,6 @@ pub mod message {
                 8 => ::core::result::Result::Ok(Bootstrap(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 9 => ::core::result::Result::Ok(ObsoleteDelete(
@@ -792,31 +766,26 @@ pub mod message {
                 10 => ::core::result::Result::Ok(Provide(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 11 => ::core::result::Result::Ok(Accept(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 12 => ::core::result::Result::Ok(Join(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 13 => ::core::result::Result::Ok(Disembargo(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 14 => ::core::result::Result::Ok(ThirdPartyAnswer(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -1257,9 +1226,8 @@ pub mod bootstrap {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -1344,14 +1312,10 @@ pub mod bootstrap {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -1579,9 +1543,8 @@ pub mod call {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -1611,10 +1574,7 @@ pub mod call {
         }
         #[inline]
         pub fn get_target(self) -> ::capnp::Result<crate::rpc_capnp::message_target::Reader<'a>> {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_target(&self) -> bool {
@@ -1630,10 +1590,7 @@ pub mod call {
         }
         #[inline]
         pub fn get_params(self) -> ::capnp::Result<crate::rpc_capnp::payload::Reader<'a>> {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_params(&self) -> bool {
@@ -1704,14 +1661,10 @@ pub mod call {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -1753,10 +1706,7 @@ pub mod call {
         }
         #[inline]
         pub fn get_target(self) -> ::capnp::Result<crate::rpc_capnp::message_target::Builder<'a>> {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_target(
@@ -1795,10 +1745,7 @@ pub mod call {
         }
         #[inline]
         pub fn get_params(self) -> ::capnp::Result<crate::rpc_capnp::payload::Builder<'a>> {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_params(
@@ -2151,9 +2098,8 @@ pub mod call {
         impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &::capnp::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [::capnp::Word]>,
             ) -> ::capnp::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -2249,14 +2195,10 @@ pub mod call {
             }
             fn get_from_pointer(
                 builder: ::capnp::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [::capnp::Word]>,
             ) -> ::capnp::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(
-                            <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                            default,
-                        )?
+                        .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -2523,9 +2465,8 @@ pub mod return_ {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -2588,13 +2529,11 @@ pub mod return_ {
                 0 => ::core::result::Result::Ok(Results(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 1 => ::core::result::Result::Ok(Exception(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 2 => ::core::result::Result::Ok(Canceled(())),
@@ -2657,14 +2596,10 @@ pub mod return_ {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -2801,13 +2736,11 @@ pub mod return_ {
                 0 => ::core::result::Result::Ok(Results(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 1 => ::core::result::Result::Ok(Exception(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 2 => ::core::result::Result::Ok(Canceled(())),
@@ -3130,9 +3063,8 @@ pub mod finish {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -3217,14 +3149,10 @@ pub mod finish {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -3472,9 +3400,8 @@ pub mod resolve {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -3522,13 +3449,11 @@ pub mod resolve {
                 0 => ::core::result::Result::Ok(Cap(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 1 => ::core::result::Result::Ok(Exception(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -3583,14 +3508,10 @@ pub mod resolve {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -3684,13 +3605,11 @@ pub mod resolve {
                 0 => ::core::result::Result::Ok(Cap(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 1 => ::core::result::Result::Ok(Exception(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -3893,9 +3812,8 @@ pub mod release {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -3976,14 +3894,10 @@ pub mod release {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -4199,9 +4113,8 @@ pub mod disembargo {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -4227,10 +4140,7 @@ pub mod disembargo {
         }
         #[inline]
         pub fn get_target(self) -> ::capnp::Result<crate::rpc_capnp::message_target::Reader<'a>> {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_target(&self) -> bool {
@@ -4289,14 +4199,10 @@ pub mod disembargo {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -4330,10 +4236,7 @@ pub mod disembargo {
         }
         #[inline]
         pub fn get_target(self) -> ::capnp::Result<crate::rpc_capnp::message_target::Builder<'a>> {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_target(
@@ -4537,9 +4440,8 @@ pub mod disembargo {
         impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &::capnp::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [::capnp::Word]>,
             ) -> ::capnp::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -4582,7 +4484,6 @@ pub mod disembargo {
                     2 => ::core::result::Result::Ok(Accept(
                         ::capnp::traits::FromPointerReader::get_from_pointer(
                             &self.reader.get_pointer_field(1),
-                            ::core::option::Option::None,
                         ),
                     )),
                     x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -4642,14 +4543,10 @@ pub mod disembargo {
             }
             fn get_from_pointer(
                 builder: ::capnp::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [::capnp::Word]>,
             ) -> ::capnp::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(
-                            <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                            default,
-                        )?
+                        .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -4720,7 +4617,6 @@ pub mod disembargo {
                     2 => ::core::result::Result::Ok(Accept(
                         ::capnp::traits::FromPointerBuilder::get_from_pointer(
                             self.builder.get_pointer_field(1),
-                            ::core::option::Option::None,
                         ),
                     )),
                     x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -4920,9 +4816,8 @@ pub mod provide {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -4952,10 +4847,7 @@ pub mod provide {
         }
         #[inline]
         pub fn get_target(self) -> ::capnp::Result<crate::rpc_capnp::message_target::Reader<'a>> {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_target(&self) -> bool {
@@ -5018,14 +4910,10 @@ pub mod provide {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -5067,10 +4955,7 @@ pub mod provide {
         }
         #[inline]
         pub fn get_target(self) -> ::capnp::Result<crate::rpc_capnp::message_target::Builder<'a>> {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_target(
@@ -5297,9 +5182,8 @@ pub mod accept {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -5337,10 +5221,7 @@ pub mod accept {
         }
         #[inline]
         pub fn get_embargo(self) -> ::capnp::Result<::capnp::data::Reader<'a>> {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_embargo(&self) -> bool {
@@ -5395,14 +5276,10 @@ pub mod accept {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -5458,10 +5335,7 @@ pub mod accept {
         }
         #[inline]
         pub fn get_embargo(self) -> ::capnp::Result<::capnp::data::Builder<'a>> {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_embargo(&mut self, value: ::capnp::data::Reader<'_>) {
@@ -5664,9 +5538,8 @@ pub mod third_party_answer {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -5751,14 +5624,10 @@ pub mod third_party_answer {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -5986,9 +5855,8 @@ pub mod join {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -6018,10 +5886,7 @@ pub mod join {
         }
         #[inline]
         pub fn get_target(self) -> ::capnp::Result<crate::rpc_capnp::message_target::Reader<'a>> {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_target(&self) -> bool {
@@ -6084,14 +5949,10 @@ pub mod join {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -6133,10 +5994,7 @@ pub mod join {
         }
         #[inline]
         pub fn get_target(self) -> ::capnp::Result<crate::rpc_capnp::message_target::Builder<'a>> {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_target(
@@ -6363,9 +6221,8 @@ pub mod message_target {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -6403,7 +6260,6 @@ pub mod message_target {
                 1 => ::core::result::Result::Ok(PromisedAnswer(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -6458,14 +6314,10 @@ pub mod message_target {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -6533,7 +6385,6 @@ pub mod message_target {
                 1 => ::core::result::Result::Ok(PromisedAnswer(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -6716,9 +6567,8 @@ pub mod payload {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -6756,10 +6606,7 @@ pub mod payload {
         ) -> ::capnp::Result<
             ::capnp::struct_list::Reader<'a, crate::rpc_capnp::cap_descriptor::Owned>,
         > {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_cap_table(&self) -> bool {
@@ -6814,14 +6661,10 @@ pub mod payload {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -6873,10 +6716,7 @@ pub mod payload {
         ) -> ::capnp::Result<
             ::capnp::struct_list::Builder<'a, crate::rpc_capnp::cap_descriptor::Owned>,
         > {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_cap_table(
@@ -7083,9 +6923,8 @@ pub mod cap_descriptor {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -7141,13 +6980,11 @@ pub mod cap_descriptor {
                 4 => ::core::result::Result::Ok(ReceiverAnswer(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 5 => ::core::result::Result::Ok(ThirdPartyHosted(
                     ::capnp::traits::FromPointerReader::get_from_pointer(
                         &self.reader.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -7202,14 +7039,10 @@ pub mod cap_descriptor {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -7334,13 +7167,11 @@ pub mod cap_descriptor {
                 4 => ::core::result::Result::Ok(ReceiverAnswer(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 5 => ::core::result::Result::Ok(ThirdPartyHosted(
                     ::capnp::traits::FromPointerBuilder::get_from_pointer(
                         self.builder.get_pointer_field(0),
-                        ::core::option::Option::None,
                     ),
                 )),
                 x => ::core::result::Result::Err(::capnp::NotInSchema(x)),
@@ -7616,9 +7447,8 @@ pub mod promised_answer {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -7652,10 +7482,7 @@ pub mod promised_answer {
         ) -> ::capnp::Result<
             ::capnp::struct_list::Reader<'a, crate::rpc_capnp::promised_answer::op::Owned>,
         > {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_transform(&self) -> bool {
@@ -7710,14 +7537,10 @@ pub mod promised_answer {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -7763,10 +7586,7 @@ pub mod promised_answer {
         ) -> ::capnp::Result<
             ::capnp::struct_list::Builder<'a, crate::rpc_capnp::promised_answer::op::Owned>,
         > {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_transform(
@@ -7976,9 +7796,8 @@ pub mod promised_answer {
         impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &::capnp::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [::capnp::Word]>,
             ) -> ::capnp::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -8066,14 +7885,10 @@ pub mod promised_answer {
             }
             fn get_from_pointer(
                 builder: ::capnp::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [::capnp::Word]>,
             ) -> ::capnp::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(
-                            <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                            default,
-                        )?
+                        .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -8300,9 +8115,8 @@ pub mod third_party_cap_descriptor {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -8387,14 +8201,10 @@ pub mod third_party_cap_descriptor {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -8621,9 +8431,8 @@ pub mod exception {
     impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
         fn get_from_pointer(
             reader: &::capnp::private::layout::PointerReader<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
-            ::core::result::Result::Ok(reader.get_struct(default)?.into())
+            ::core::result::Result::Ok(reader.get_struct()?.into())
         }
     }
 
@@ -8649,10 +8458,7 @@ pub mod exception {
         }
         #[inline]
         pub fn get_reason(self) -> ::capnp::Result<::capnp::text::Reader<'a>> {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(0))
         }
         #[inline]
         pub fn has_reason(&self) -> bool {
@@ -8675,10 +8481,7 @@ pub mod exception {
         }
         #[inline]
         pub fn get_trace(self) -> ::capnp::Result<::capnp::text::Reader<'a>> {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(1))
         }
         #[inline]
         pub fn has_trace(&self) -> bool {
@@ -8690,10 +8493,7 @@ pub mod exception {
         ) -> ::capnp::Result<
             ::capnp::struct_list::Reader<'a, crate::rpc_capnp::exception::detail::Owned>,
         > {
-            ::capnp::traits::FromPointerReader::get_from_pointer(
-                &self.reader.get_pointer_field(2),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerReader::get_from_pointer(&self.reader.get_pointer_field(2))
         }
         #[inline]
         pub fn has_details(&self) -> bool {
@@ -8748,14 +8548,10 @@ pub mod exception {
         }
         fn get_from_pointer(
             builder: ::capnp::private::layout::PointerBuilder<'a>,
-            default: ::core::option::Option<&'a [::capnp::Word]>,
         ) -> ::capnp::Result<Self> {
             ::core::result::Result::Ok(
                 builder
-                    .get_struct(
-                        <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                        default,
-                    )?
+                    .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                     .into(),
             )
         }
@@ -8789,10 +8585,7 @@ pub mod exception {
         }
         #[inline]
         pub fn get_reason(self) -> ::capnp::Result<::capnp::text::Builder<'a>> {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(0),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(0))
         }
         #[inline]
         pub fn set_reason(
@@ -8843,10 +8636,7 @@ pub mod exception {
         }
         #[inline]
         pub fn get_trace(self) -> ::capnp::Result<::capnp::text::Builder<'a>> {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(1),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(1))
         }
         #[inline]
         pub fn set_trace(
@@ -8874,10 +8664,7 @@ pub mod exception {
         ) -> ::capnp::Result<
             ::capnp::struct_list::Builder<'a, crate::rpc_capnp::exception::detail::Owned>,
         > {
-            ::capnp::traits::FromPointerBuilder::get_from_pointer(
-                self.builder.get_pointer_field(2),
-                ::core::option::Option::None,
-            )
+            ::capnp::traits::FromPointerBuilder::get_from_pointer(self.builder.get_pointer_field(2))
         }
         #[inline]
         pub fn set_details(
@@ -9254,9 +9041,8 @@ pub mod exception {
         impl<'a> ::capnp::traits::FromPointerReader<'a> for Reader<'a> {
             fn get_from_pointer(
                 reader: &::capnp::private::layout::PointerReader<'a>,
-                default: ::core::option::Option<&'a [::capnp::Word]>,
             ) -> ::capnp::Result<Self> {
-                ::core::result::Result::Ok(reader.get_struct(default)?.into())
+                ::core::result::Result::Ok(reader.get_struct()?.into())
             }
         }
 
@@ -9288,7 +9074,6 @@ pub mod exception {
             pub fn get_data(self) -> ::capnp::Result<::capnp::data::Reader<'a>> {
                 ::capnp::traits::FromPointerReader::get_from_pointer(
                     &self.reader.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]
@@ -9349,14 +9134,10 @@ pub mod exception {
             }
             fn get_from_pointer(
                 builder: ::capnp::private::layout::PointerBuilder<'a>,
-                default: ::core::option::Option<&'a [::capnp::Word]>,
             ) -> ::capnp::Result<Self> {
                 ::core::result::Result::Ok(
                     builder
-                        .get_struct(
-                            <Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE,
-                            default,
-                        )?
+                        .get_struct(<Self as ::capnp::traits::HasStructSize>::STRUCT_SIZE)?
                         .into(),
                 )
             }
@@ -9400,7 +9181,6 @@ pub mod exception {
             pub fn get_data(self) -> ::capnp::Result<::capnp::data::Builder<'a>> {
                 ::capnp::traits::FromPointerBuilder::get_from_pointer(
                     self.builder.get_pointer_field(0),
-                    ::core::option::Option::None,
                 )
             }
             #[inline]

@@ -73,12 +73,9 @@ impl<'a, T: TryFrom<u16, Error = NotInSchema>> Reader<'a, T> {
 }
 
 impl<'a, T: TryFrom<u16, Error = NotInSchema>> FromPointerReader<'a> for Reader<'a, T> {
-    fn get_from_pointer(
-        reader: &PointerReader<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Reader<'a, T>> {
+    fn get_from_pointer(reader: &PointerReader<'a>) -> Result<Reader<'a, T>> {
         Ok(Reader {
-            reader: reader.get_list(TwoBytes, default)?,
+            reader: reader.get_list(TwoBytes)?,
             marker: PhantomData,
         })
     }
@@ -153,12 +150,9 @@ impl<'a, T: TryFrom<u16, Error = NotInSchema>> FromPointerBuilder<'a> for Builde
             marker: PhantomData,
         }
     }
-    fn get_from_pointer(
-        builder: PointerBuilder<'a>,
-        default: Option<&'a [crate::Word]>,
-    ) -> Result<Builder<'a, T>> {
+    fn get_from_pointer(builder: PointerBuilder<'a>) -> Result<Builder<'a, T>> {
         Ok(Builder {
-            builder: builder.get_list(TwoBytes, default)?,
+            builder: builder.get_list(TwoBytes)?,
             marker: PhantomData,
         })
     }
