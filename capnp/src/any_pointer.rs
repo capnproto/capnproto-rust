@@ -131,23 +131,7 @@ impl<'a> crate::traits::Imbue<'a> for Reader<'a> {
 
 #[cfg(feature = "alloc")]
 impl<'a> Reader<'a> {
-    pub fn imbue_reader(&mut self, cap_table: &'a dyn crate::private::layout::CapTableReader) {
-        self.reader.imbue_reader(cap_table);
-    }
-
-    pub fn with_cap_table<'b>(
-        self,
-        cap_table: &'b dyn crate::private::layout::CapTableReader,
-    ) -> Reader<'b>
-    where
-        'a: 'b,
-    {
-        Reader {
-            reader: self.reader.with_cap_table(cap_table),
-        }
-    }
-
-    pub fn get_cap_table(&self) -> &'a dyn crate::private::layout::CapTableReader {
+    pub fn get_cap_table(&self) -> &'a crate::private::layout::CapTable {
         self.reader.get_cap_table()
     }
 }
@@ -237,9 +221,7 @@ impl<'a> crate::traits::ImbueMut<'a> for Builder<'a> {
 
 #[cfg(feature = "alloc")]
 impl<'a> Builder<'a> {
-    pub fn get_cap_table_mut(
-        &mut self,
-    ) -> Option<&mut (dyn crate::private::layout::CapTableBuilder + 'static)> {
+    pub fn get_cap_table_mut(&mut self) -> Option<&mut crate::private::layout::CapTable> {
         self.builder.get_cap_table_mut()
     }
 }

@@ -374,8 +374,8 @@ mod wire_helpers {
     use crate::private::arena::*;
     #[cfg(feature = "alloc")]
     use crate::private::capability::ClientHook;
+    use crate::private::layout::CapTable;
     use crate::private::layout::ElementSize::*;
-    use crate::private::layout::{CapTableBuilderRef, CapTableReaderRef};
     use crate::private::layout::{
         ElementSize, ListBuilder, ListReader, PointerReader, StructBuilder, StructReader,
         StructSize, WirePointer, WirePointerKind,
@@ -920,7 +920,7 @@ mod wire_helpers {
     unsafe fn copy_struct(
         arena: &mut dyn BuilderArena,
         segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'_>>,
+        mut cap_table: Option<&mut CapTable>,
         dst: *mut u8,
         src: *const u8,
         data_size: usize,
@@ -949,7 +949,7 @@ mod wire_helpers {
     pub(crate) unsafe fn copy_message(
         arena: &mut dyn BuilderArena,
         segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'_>>,
+        mut cap_table: Option<&mut CapTable>,
         dst: *mut WirePointer,
         src: *const WirePointer,
     ) -> (*mut u8, *mut WirePointer, u32) {
@@ -1215,7 +1215,7 @@ mod wire_helpers {
         arena: &'a mut dyn BuilderArena,
         reff: *mut WirePointer,
         segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'a>>,
+        mut cap_table: Option<&'a mut CapTable>,
         size: StructSize,
     ) -> StructBuilder<'a> {
         unsafe {
@@ -1246,7 +1246,7 @@ mod wire_helpers {
         arena: &'a mut dyn BuilderArena,
         mut reff: *mut WirePointer,
         mut segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'a>>,
+        mut cap_table: Option<&'a mut CapTable>,
         size: StructSize,
         default: Option<&'a [crate::Word]>,
     ) -> Result<StructBuilder<'a>> {
@@ -1373,7 +1373,7 @@ mod wire_helpers {
         arena: &'a mut dyn BuilderArena,
         reff: *mut WirePointer,
         segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'a>>,
+        mut cap_table: Option<&'a mut CapTable>,
         element_count: ElementCount32,
         element_size: ElementSize,
     ) -> ListBuilder<'a> {
@@ -1423,7 +1423,7 @@ mod wire_helpers {
         arena: &'a mut dyn BuilderArena,
         reff: *mut WirePointer,
         segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'a>>,
+        mut cap_table: Option<&'a mut CapTable>,
         element_count: ElementCount32,
         element_size: StructSize,
     ) -> ListBuilder<'a> {
@@ -1477,7 +1477,7 @@ mod wire_helpers {
         arena: &'a mut dyn BuilderArena,
         mut orig_ref: *mut WirePointer,
         mut orig_segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'a>>,
+        mut cap_table: Option<&'a mut CapTable>,
         element_size: ElementSize,
         default_value: *const u8,
     ) -> Result<ListBuilder<'a>> {
@@ -1622,7 +1622,7 @@ mod wire_helpers {
         arena: &'a mut dyn BuilderArena,
         mut orig_ref: *mut WirePointer,
         mut orig_segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'a>>,
+        mut cap_table: Option<&'a mut CapTable>,
         element_size: StructSize,
         default_value: *const u8,
     ) -> Result<ListBuilder<'a>> {
@@ -2071,7 +2071,7 @@ mod wire_helpers {
     pub(crate) unsafe fn set_struct_pointer(
         arena: &mut dyn BuilderArena,
         segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'_>>,
+        mut cap_table: Option<&mut CapTable>,
         reff: *mut WirePointer,
         value: StructReader,
         canonicalize: bool,
@@ -2167,7 +2167,7 @@ mod wire_helpers {
     pub(crate) unsafe fn set_capability_pointer(
         arena: &mut dyn BuilderArena,
         segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'_>>,
+        mut cap_table: Option<&mut CapTable>,
         reff: *mut WirePointer,
         cap: alloc::boxed::Box<dyn ClientHook>,
     ) {
@@ -2182,7 +2182,7 @@ mod wire_helpers {
     pub(crate) unsafe fn set_list_pointer(
         arena: &mut dyn BuilderArena,
         segment_id: u32,
-        mut cap_table: Option<CapTableBuilderRef<'_>>,
+        mut cap_table: Option<&mut CapTable>,
         reff: *mut WirePointer,
         value: ListReader,
         canonicalize: bool,
@@ -2365,7 +2365,7 @@ mod wire_helpers {
     pub(crate) unsafe fn deep_copy_pointee(
         dst_arena: &mut dyn BuilderArena,
         dst_segment_id: u32,
-        dst_cap_table: Option<CapTableBuilderRef<'_>>,
+        dst_cap_table: Option<&mut CapTable>,
         dst: *mut WirePointer,
         src: PointerReader,
         canonicalize: bool,
@@ -2575,7 +2575,7 @@ mod wire_helpers {
     pub(crate) unsafe fn read_struct_pointer<'a>(
         mut arena: &'a dyn ReaderArena,
         mut segment_id: u32,
-        cap_table: CapTableReaderRef<'a>,
+        cap_table: &'a CapTable,
         mut reff: *const WirePointer,
         default: Option<&'a [crate::Word]>,
         nesting_limit: i32,
@@ -2637,7 +2637,7 @@ mod wire_helpers {
     pub(crate) unsafe fn read_capability_pointer(
         _arena: &dyn ReaderArena,
         _segment_id: u32,
-        cap_table: CapTableReaderRef<'_>,
+        cap_table: &CapTable,
         reff: *const WirePointer,
         _nesting_limit: i32,
     ) -> Result<alloc::boxed::Box<dyn ClientHook>> {
@@ -2666,7 +2666,7 @@ mod wire_helpers {
     pub(crate) unsafe fn read_list_pointer<'a>(
         mut arena: &'a dyn ReaderArena,
         mut segment_id: u32,
-        cap_table: CapTableReaderRef<'a>,
+        cap_table: &'a CapTable,
         mut reff: *const WirePointer,
         default_value: *const u8,
         expected_element_size: ElementSize,
@@ -2969,24 +2969,6 @@ pub trait CapTableTransform {
 }
 
 #[cfg(feature = "alloc")]
-pub trait CapTableReader {
-    fn len(&self) -> usize;
-
-    fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    fn extract_cap(&self, index: usize) -> Option<alloc::boxed::Box<dyn ClientHook>>;
-}
-
-#[cfg(feature = "alloc")]
-pub trait CapTableBuilder: CapTableReader {
-    fn inject_cap(&mut self, cap: alloc::boxed::Box<dyn ClientHook>) -> usize;
-    fn push_transform(&mut self, transform: alloc::rc::Rc<dyn CapTableTransform>);
-    fn pop_transform(&mut self);
-}
-
-#[cfg(feature = "alloc")]
 #[derive(Default)]
 pub struct CapTable {
     caps: alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>>,
@@ -3011,6 +2993,26 @@ impl CapTable {
 
     pub fn into_vec(self) -> alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>> {
         self.caps
+    }
+
+    pub fn with_transform(&self, transform: alloc::rc::Rc<dyn CapTableTransform>) -> Self {
+        let caps = self
+            .caps
+            .iter()
+            .map(|c| c.as_ref().map(|hook| hook.add_ref()))
+            .collect();
+        let mut transforms = alloc::vec::Vec::with_capacity(self.transforms.len() + 1);
+        transforms.extend(self.transforms.iter().cloned());
+        transforms.push(transform);
+        Self { caps, transforms }
+    }
+
+    pub fn push_transform(&mut self, transform: alloc::rc::Rc<dyn CapTableTransform>) {
+        self.transforms.push(transform);
+    }
+
+    pub fn pop_transform(&mut self) {
+        self.transforms.pop();
     }
 }
 
@@ -3037,104 +3039,33 @@ impl core::ops::DerefMut for CapTable {
     }
 }
 
-#[cfg(feature = "alloc")]
-impl CapTableReader for CapTable {
-    fn len(&self) -> usize {
-        self.caps.len()
-    }
-
-    fn extract_cap(&self, index: usize) -> Option<alloc::boxed::Box<dyn ClientHook>> {
-        let mut cap = self
-            .caps
-            .get(index)
-            .and_then(Option::as_ref)
-            .map(|hook| hook.add_ref())?;
-        for transform in &self.transforms {
-            cap = transform.on_extract(cap);
-        }
-        Some(cap)
-    }
-}
-
-#[cfg(feature = "alloc")]
-impl CapTableBuilder for CapTable {
-    fn inject_cap(&mut self, mut cap: alloc::boxed::Box<dyn ClientHook>) -> usize {
-        for transform in self.transforms.iter().rev() {
-            cap = transform.on_inject(cap);
-        }
-        self.caps.push(Some(cap));
-        self.caps.len() - 1
-    }
-
-    fn push_transform(&mut self, transform: alloc::rc::Rc<dyn CapTableTransform>) {
-        self.transforms.push(transform);
-    }
-
-    fn pop_transform(&mut self) {
-        self.transforms.pop();
-    }
-}
-
 #[cfg(not(feature = "alloc"))]
 pub struct CapTable;
 
-#[cfg(feature = "alloc")]
-type CapTableReaderRef<'a> = &'a dyn CapTableReader;
-#[cfg(not(feature = "alloc"))]
-type CapTableReaderRef<'a> = &'a CapTable;
-
-#[cfg(feature = "alloc")]
-type CapTableBuilderRef<'a> = &'a mut (dyn CapTableBuilder + 'static);
-#[cfg(not(feature = "alloc"))]
-type CapTableBuilderRef<'a> = &'a mut CapTable;
-
 /// The capability table of a reader that has not been imbued with one.
 #[cfg(feature = "alloc")]
-const EMPTY_CAP_TABLE: &dyn CapTableReader = &CapTable::new();
+const EMPTY_CAP_TABLE: &CapTable = &CapTable::new();
 
 #[cfg(not(feature = "alloc"))]
 const EMPTY_CAP_TABLE: &CapTable = &CapTable;
 
 #[cfg(feature = "alloc")]
-fn cap_table_as_reader<'a>(
-    ct: Option<&'a (dyn CapTableBuilder + 'static)>,
-) -> CapTableReaderRef<'a> {
-    match ct {
-        Some(t) => t,
-        None => EMPTY_CAP_TABLE,
+fn extract_cap(cap_table: &CapTable, index: usize) -> Option<alloc::boxed::Box<dyn ClientHook>> {
+    let mut cap = cap_table
+        .caps
+        .get(index)
+        .and_then(Option::as_ref)
+        .map(|hook| hook.add_ref())?;
+    for transform in &cap_table.transforms {
+        cap = transform.on_extract(cap);
     }
-}
-
-#[cfg(not(feature = "alloc"))]
-fn cap_table_as_reader<'a>(ct: Option<&'a CapTable>) -> CapTableReaderRef<'a> {
-    ct.unwrap_or(EMPTY_CAP_TABLE)
-}
-
-#[cfg(feature = "alloc")]
-fn cap_table_into_reader<'a>(ct: Option<CapTableBuilderRef<'a>>) -> CapTableReaderRef<'a> {
-    match ct {
-        Some(t) => t,
-        None => EMPTY_CAP_TABLE,
-    }
-}
-
-#[cfg(not(feature = "alloc"))]
-fn cap_table_into_reader<'a>(ct: Option<CapTableBuilderRef<'a>>) -> CapTableReaderRef<'a> {
-    ct.map_or(EMPTY_CAP_TABLE, |t| t)
-}
-
-#[cfg(feature = "alloc")]
-fn extract_cap(
-    cap_table: &dyn CapTableReader,
-    index: usize,
-) -> Option<alloc::boxed::Box<dyn ClientHook>> {
-    cap_table.extract_cap(index)
+    Some(cap)
 }
 
 #[cfg(feature = "alloc")]
 fn inject_cap(
-    cap_table: Option<CapTableBuilderRef<'_>>,
-    cap: alloc::boxed::Box<dyn ClientHook>,
+    cap_table: Option<&mut CapTable>,
+    mut cap: alloc::boxed::Box<dyn ClientHook>,
 ) -> usize {
     let Some(cap_table) = cap_table else {
         panic!(
@@ -3142,14 +3073,18 @@ fn inject_cap(
              to call imbue_mut() on this message before adding capabilities."
         );
     };
-    cap_table.inject_cap(cap)
+    for transform in cap_table.transforms.iter().rev() {
+        cap = transform.on_inject(cap);
+    }
+    cap_table.caps.push(Some(cap));
+    cap_table.caps.len() - 1
 }
 
 /// Releases the capability at `index`, leaving its slot empty so that the indices of
 /// the other capabilities in the table stay valid.
 #[cfg(feature = "alloc")]
 fn drop_cap(cap_table: Option<&mut CapTable>, index: usize) {
-    if let Some(slot) = cap_table.and_then(|table| table.get_mut(index)) {
+    if let Some(slot) = cap_table.and_then(|table| table.caps.get_mut(index)) {
         *slot = None;
     }
 }
@@ -3157,7 +3092,7 @@ fn drop_cap(cap_table: Option<&mut CapTable>, index: usize) {
 #[derive(Clone, Copy)]
 pub struct PointerReader<'a> {
     arena: &'a dyn ReaderArena,
-    cap_table: CapTableReaderRef<'a>,
+    cap_table: &'a CapTable,
     pointer: *const WirePointer,
     segment_id: u32,
     nesting_limit: i32,
@@ -3223,26 +3158,7 @@ impl<'a> PointerReader<'a> {
     }
 
     #[cfg(feature = "alloc")]
-    pub fn imbue_reader(&mut self, cap_table: &'a dyn CapTableReader) {
-        self.cap_table = cap_table;
-    }
-
-    #[cfg(feature = "alloc")]
-    pub fn with_cap_table<'b>(self, cap_table: &'b dyn CapTableReader) -> PointerReader<'b>
-    where
-        'a: 'b,
-    {
-        PointerReader {
-            arena: self.arena,
-            cap_table,
-            pointer: self.pointer,
-            segment_id: self.segment_id,
-            nesting_limit: self.nesting_limit,
-        }
-    }
-
-    #[cfg(feature = "alloc")]
-    pub fn get_cap_table(&self) -> &'a dyn CapTableReader {
+    pub fn get_cap_table(&self) -> &'a CapTable {
         self.cap_table
     }
 
@@ -3354,7 +3270,7 @@ impl<'a> PointerReader<'a> {
 pub struct PointerBuilder<'a> {
     arena: &'a mut dyn BuilderArena,
     segment_id: u32,
-    cap_table: Option<CapTableBuilderRef<'a>>,
+    cap_table: Option<&'a mut CapTable>,
     pointer: *mut WirePointer,
 }
 
@@ -3390,7 +3306,7 @@ impl<'a> PointerBuilder<'a> {
     }
 
     #[cfg(feature = "alloc")]
-    pub fn get_cap_table_mut(&mut self) -> Option<&mut (dyn CapTableBuilder + 'static)> {
+    pub fn get_cap_table_mut(&mut self) -> Option<&mut CapTable> {
         self.cap_table.as_deref_mut()
     }
 
@@ -3486,9 +3402,7 @@ impl<'a> PointerBuilder<'a> {
             wire_helpers::read_capability_pointer(
                 self.arena.as_reader(),
                 self.segment_id,
-                self.cap_table
-                    .as_deref()
-                    .map_or(EMPTY_CAP_TABLE, |t| t as &dyn CapTableReader),
+                self.cap_table.as_deref().unwrap_or(EMPTY_CAP_TABLE),
                 self.pointer,
                 i32::MAX,
             )
@@ -3668,7 +3582,7 @@ impl<'a> PointerBuilder<'a> {
         PointerReader {
             arena: self.arena.as_reader(),
             segment_id: self.segment_id,
-            cap_table: cap_table_as_reader(self.cap_table.as_deref()),
+            cap_table: self.cap_table.as_deref().unwrap_or(EMPTY_CAP_TABLE),
             pointer: self.pointer,
             nesting_limit: 0x7fffffff,
         }
@@ -3678,7 +3592,7 @@ impl<'a> PointerBuilder<'a> {
         PointerReader {
             arena: self.arena.as_reader(),
             segment_id: self.segment_id,
-            cap_table: cap_table_into_reader(self.cap_table),
+            cap_table: self.cap_table.map_or(EMPTY_CAP_TABLE, |t| t),
             pointer: self.pointer,
             nesting_limit: 0x7fffffff,
         }
@@ -3688,7 +3602,7 @@ impl<'a> PointerBuilder<'a> {
 #[derive(Clone, Copy)]
 pub struct StructReader<'a> {
     arena: &'a dyn ReaderArena,
-    cap_table: CapTableReaderRef<'a>,
+    cap_table: &'a CapTable,
     data: *const u8,
     pointers: *const WirePointer,
     segment_id: u32,
@@ -3713,33 +3627,6 @@ impl<'a> StructReader<'a> {
 
     pub fn imbue(&mut self, cap_table: &'a CapTable) {
         self.cap_table = cap_table
-    }
-
-    #[cfg(feature = "alloc")]
-    pub fn imbue_reader(&mut self, cap_table: &'a dyn CapTableReader) {
-        self.cap_table = cap_table;
-    }
-
-    #[cfg(feature = "alloc")]
-    pub fn with_cap_table<'b>(self, cap_table: &'b dyn CapTableReader) -> StructReader<'b>
-    where
-        'a: 'b,
-    {
-        StructReader {
-            arena: self.arena,
-            cap_table,
-            data: self.data,
-            pointers: self.pointers,
-            data_size: self.data_size,
-            pointer_count: self.pointer_count,
-            segment_id: self.segment_id,
-            nesting_limit: self.nesting_limit,
-        }
-    }
-
-    #[cfg(feature = "alloc")]
-    pub fn get_cap_table(&self) -> &'a dyn CapTableReader {
-        self.cap_table
     }
 
     pub(crate) fn get_pointer_section_as_list(&self) -> ListReader<'a> {
@@ -3853,7 +3740,7 @@ impl<'a> StructReader<'a> {
 
 pub struct StructBuilder<'a> {
     arena: &'a mut dyn BuilderArena,
-    cap_table: Option<CapTableBuilderRef<'a>>,
+    cap_table: Option<&'a mut CapTable>,
     data: *mut u8,
     pointers: *mut WirePointer,
     segment_id: u32,
@@ -3874,7 +3761,7 @@ impl<'a> StructBuilder<'a> {
     pub fn as_reader(&self) -> StructReader<'_> {
         StructReader {
             arena: self.arena.as_reader(),
-            cap_table: cap_table_as_reader(self.cap_table.as_deref()),
+            cap_table: self.cap_table.as_deref().unwrap_or(EMPTY_CAP_TABLE),
             data: self.data,
             pointers: self.pointers,
             pointer_count: self.pointer_count,
@@ -3887,7 +3774,7 @@ impl<'a> StructBuilder<'a> {
     pub fn into_reader(self) -> StructReader<'a> {
         StructReader {
             arena: self.arena.as_reader(),
-            cap_table: cap_table_into_reader(self.cap_table),
+            cap_table: self.cap_table.map_or(EMPTY_CAP_TABLE, |t| t),
             data: self.data,
             pointers: self.pointers,
             pointer_count: self.pointer_count,
@@ -4061,7 +3948,7 @@ impl<'a> StructBuilder<'a> {
 #[derive(Clone, Copy)]
 pub struct ListReader<'a> {
     arena: &'a dyn ReaderArena,
-    cap_table: CapTableReaderRef<'a>,
+    cap_table: &'a CapTable,
     ptr: *const u8,
     segment_id: u32,
     element_count: ElementCount32,
@@ -4090,35 +3977,6 @@ impl<'a> ListReader<'a> {
 
     pub fn imbue(&mut self, cap_table: &'a CapTable) {
         self.cap_table = cap_table
-    }
-
-    #[cfg(feature = "alloc")]
-    pub fn imbue_reader(&mut self, cap_table: &'a dyn CapTableReader) {
-        self.cap_table = cap_table;
-    }
-
-    #[cfg(feature = "alloc")]
-    pub fn with_cap_table<'b>(self, cap_table: &'b dyn CapTableReader) -> ListReader<'b>
-    where
-        'a: 'b,
-    {
-        ListReader {
-            arena: self.arena,
-            cap_table,
-            ptr: self.ptr,
-            segment_id: self.segment_id,
-            element_count: self.element_count,
-            step: self.step,
-            struct_data_size: self.struct_data_size,
-            nesting_limit: self.nesting_limit,
-            struct_pointer_count: self.struct_pointer_count,
-            element_size: self.element_size,
-        }
-    }
-
-    #[cfg(feature = "alloc")]
-    pub fn get_cap_table(&self) -> &'a dyn CapTableReader {
-        self.cap_table
     }
 
     #[inline]
@@ -4195,7 +4053,7 @@ impl<'a> ListReader<'a> {
 
 pub struct ListBuilder<'a> {
     arena: &'a mut dyn BuilderArena,
-    cap_table: Option<CapTableBuilderRef<'a>>,
+    cap_table: Option<&'a mut CapTable>,
     ptr: *mut u8,
     segment_id: u32,
     element_count: ElementCount32,
@@ -4225,7 +4083,7 @@ impl<'a> ListBuilder<'a> {
         ListReader {
             arena: self.arena.as_reader(),
             segment_id: self.segment_id,
-            cap_table: cap_table_into_reader(self.cap_table),
+            cap_table: self.cap_table.map_or(EMPTY_CAP_TABLE, |t| t),
             ptr: self.ptr as *const _,
             element_count: self.element_count,
             element_size: self.element_size,

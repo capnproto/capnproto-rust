@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use capnp::capability::{Client, FromClientHook, Promise};
+use capnp::capability::{Client, FromClientHook, FromTypelessPipeline, Promise};
 use capnp::traits::{HasTypeId, Imbue, ImbueMut};
 use capnp::{Error, any_pointer};
 use capnp_rpc::membrane::{Membrane, MembranePolicy};
@@ -236,6 +236,7 @@ impl MembranePolicy for TestPolicy {
         interface_id: u64,
         method_id: u16,
         target: Client,
+        _membrane: &Membrane,
     ) -> capnp::Result<Option<Client>> {
         self.inbound_count.set(self.inbound_count.get() + 1);
         // Intercept `TestInterface::foo` (method 0) and redirect to `RedirectInterface`.
@@ -258,6 +259,7 @@ impl MembranePolicy for TestPolicy {
         interface_id: u64,
         method_id: u16,
         target: Client,
+        _membrane: &Membrane,
     ) -> capnp::Result<Option<Client>> {
         self.outbound_count.set(self.outbound_count.get() + 1);
         if interface_id == test_interface::Client::TYPE_ID && method_id == 0 {
@@ -827,13 +829,26 @@ fn wrapper_deduplication_preserves_identity() {
 fn with_root_cross_membrane_handoff() {
     struct RootPolicy {
         reimported: Rc<Cell<u32>>,
+        reexported: Rc<Cell<u32>>,
     }
 
     impl MembranePolicy for RootPolicy {
-        fn inbound_call(&self, _: u64, _: u16, _: Client) -> capnp::Result<Option<Client>> {
+        fn inbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
             Ok(None)
         }
-        fn outbound_call(&self, _: u64, _: u16, _: Client) -> capnp::Result<Option<Client>> {
+        fn outbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
             Ok(None)
         }
         fn import_internal(
@@ -843,36 +858,71 @@ fn with_root_cross_membrane_handoff() {
             import_policy: &Membrane,
         ) -> Client {
             assert_ne!(export_policy.id(), import_policy.id());
+            assert_eq!(export_policy.policy::<ChildPolicy>().unwrap().name, "A");
+            assert_eq!(import_policy.policy::<ChildPolicy>().unwrap().name, "B");
             self.reimported.set(self.reimported.get() + 1);
             internal
         }
+        fn export_external(
+            &self,
+            external: Client,
+            import_policy: &Membrane,
+            export_policy: &Membrane,
+        ) -> Client {
+            assert_ne!(import_policy.id(), export_policy.id());
+            assert_eq!(import_policy.policy::<ChildPolicy>().unwrap().name, "A");
+            assert_eq!(export_policy.policy::<ChildPolicy>().unwrap().name, "B");
+            self.reexported.set(self.reexported.get() + 1);
+            external
+        }
     }
 
-    struct ChildPolicy;
+    struct ChildPolicy {
+        name: &'static str,
+    }
     impl MembranePolicy for ChildPolicy {
-        fn inbound_call(&self, _: u64, _: u16, _: Client) -> capnp::Result<Option<Client>> {
+        fn inbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
             Ok(None)
         }
-        fn outbound_call(&self, _: u64, _: u16, _: Client) -> capnp::Result<Option<Client>> {
+        fn outbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
             Ok(None)
         }
     }
 
     let mut pool = LocalPool::new();
     let reimported = Rc::new(Cell::new(0));
+    let reexported = Rc::new(Cell::new(0));
     let root = Membrane::new(RootPolicy {
         reimported: reimported.clone(),
+        reexported: reexported.clone(),
     });
-    let child_a = Membrane::with_root(ChildPolicy, &root);
-    let child_b = Membrane::with_root(ChildPolicy, &root);
+    let child_a = Membrane::with_root(ChildPolicy { name: "A" }, &root);
+    let child_b = Membrane::with_root(ChildPolicy { name: "B" }, &root);
 
     let calls = Rc::new(Cell::new(0));
     let raw = TaggedInterface::new_client("shared", calls.clone());
 
     // Export through child_a, then re-import through child_b -> root.import_internal fires!
-    let exported = child_a.wrap(raw);
+    let exported = child_a.wrap(raw.clone());
     let reimported_cap = child_b.reverse_wrap(exported);
     assert_eq!(reimported.get(), 1);
+
+    // Import through child_a, then re-export through child_b -> root.export_external fires!
+    let imported = child_a.reverse_wrap(raw);
+    let reexported_cap = child_b.wrap(imported);
+    assert_eq!(reexported.get(), 1);
 
     pool.run_until(async move {
         let mut req = reimported_cap.foo_request();
@@ -880,7 +930,13 @@ fn with_root_cross_membrane_handoff() {
         req.get().set_j(true);
         let resp = req.send().promise.await.unwrap();
         assert_eq!(resp.get().unwrap().get_x().unwrap(), "shared:8:true");
-        assert_eq!(calls.get(), 1);
+
+        let mut req2 = reexported_cap.foo_request();
+        req2.get().set_i(9);
+        req2.get().set_j(false);
+        let resp2 = req2.send().promise.await.unwrap();
+        assert_eq!(resp2.get().unwrap().get_x().unwrap(), "shared:9:false");
+        assert_eq!(calls.get(), 2);
     });
 }
 
@@ -941,6 +997,7 @@ fn multi_client_peer_attribution_via_membranes() {
             interface_id: u64,
             method_id: u16,
             target: Client,
+            _membrane: &Membrane,
         ) -> capnp::Result<Option<Client>> {
             if interface_id == test_interface::Client::TYPE_ID && method_id == 0 {
                 let cap: test_interface::Client = target.cast_to();
@@ -960,6 +1017,7 @@ fn multi_client_peer_attribution_via_membranes() {
             _interface_id: u64,
             _method_id: u16,
             _target: Client,
+            _membrane: &Membrane,
         ) -> capnp::Result<Option<Client>> {
             Ok(None)
         }
@@ -1035,5 +1093,1025 @@ fn multi_client_peer_attribution_via_membranes() {
             *opened_by.borrow(),
             vec!["client-A".to_string(), "client-B".to_string()]
         );
+    });
+}
+
+// =======================================================================================
+// Regression and edge-case tests
+
+/// A `TestPipeline` server whose `get_cap` / `get_cap_pipeline_only` calls `results.set_pipeline()`
+/// and then waits on a oneshot channel before finishing the call.
+struct SetPipelineServer {
+    cap: test_interface::Client,
+    release_rx: RefCell<Option<oneshot::Receiver<()>>>,
+}
+
+impl test_pipeline::Server for SetPipelineServer {
+    async fn get_cap_pipeline_only(
+        self: Rc<Self>,
+        _params: test_pipeline::GetCapPipelineOnlyParams,
+        mut results: test_pipeline::GetCapPipelineOnlyResults,
+    ) -> Result<(), Error> {
+        results.get().init_out_box().set_cap(self.cap.clone());
+        results.set_pipeline()?;
+        let rx = self.release_rx.borrow_mut().take();
+        if let Some(rx) = rx {
+            let _ = rx.await;
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn set_pipeline_local_does_not_bypass_membrane() {
+    let mut pool = LocalPool::new();
+    let calls = Rc::new(Cell::new(0));
+    let raw = TaggedInterface::new_client("inside", calls.clone());
+    let (release_tx, release_rx) = oneshot::channel();
+    let pipeline_server: test_pipeline::Client = new_client(SetPipelineServer {
+        cap: raw,
+        release_rx: RefCell::new(Some(release_rx)),
+    });
+
+    let (policy, inbound, _) = TestPolicy::new(false);
+    let m = Membrane::new(policy);
+    let wrapped_server = m.wrap(pipeline_server);
+
+    // Go through a future client so `queued::Client` invokes `MembraneClient::call`
+    // (wrapping `local::Results` in `MembraneResults`).
+    let (ready_tx, ready_rx) = oneshot::channel::<test_pipeline::Client>();
+    let future_server: test_pipeline::Client =
+        new_future_client(async move { Ok(ready_rx.await.unwrap()) });
+
+    pool.run_until(async move {
+        let rp = future_server.get_cap_pipeline_only_request().send();
+        let pipelined_cap = rp.pipeline.get_out_box().get_cap();
+
+        ready_tx.send(wrapped_server).ok().unwrap();
+
+        // Pipeline a call BEFORE `get_cap_pipeline_only` returns.
+        // This MUST go through the membrane (`in:inside:...`), not bypass it!
+        let mut req = pipelined_cap.foo_request();
+        req.get().set_i(7);
+        req.get().set_j(true);
+        let resp = req.send().promise.await.unwrap();
+        assert_eq!(resp.get().unwrap().get_x().unwrap(), "in:inside:7:true");
+        assert_eq!(calls.get(), 1);
+        assert!(inbound.get() >= 2);
+
+        release_tx.send(()).unwrap();
+        rp.promise.await.unwrap();
+    });
+}
+
+#[test]
+fn set_pipeline_remote_does_not_bypass_membrane_or_mismatch() {
+    let mut pool = LocalPool::new();
+    let spawner = pool.spawner();
+    let calls = Rc::new(Cell::new(0));
+    let raw = TaggedInterface::new_client("inside", calls.clone());
+    let (release_tx, release_rx) = oneshot::channel();
+    let pipeline_server: test_pipeline::Client = new_client(SetPipelineServer {
+        cap: raw,
+        release_rx: RefCell::new(Some(release_rx)),
+    });
+
+    let (policy, inbound, _) = TestPolicy::new(false);
+    let m = Membrane::new(policy);
+    let remote = make_remote(&spawner, m.wrap(pipeline_server));
+
+    pool.run_until(async move {
+        let rp = remote.get_cap_pipeline_only_request().send();
+        let pipelined_cap = rp.pipeline.get_out_box().get_cap();
+
+        // Early pipelined call (hits `early` pipeline before `get_cap_pipeline_only` returns).
+        let mut req1 = pipelined_cap.foo_request();
+        req1.get().set_i(1);
+        req1.get().set_j(true);
+        let resp1 = req1.send().promise.await.unwrap();
+        assert_eq!(resp1.get().unwrap().get_x().unwrap(), "in:inside:1:true");
+
+        // Now let `get_cap_pipeline_only` finish, triggering `PostReturnPipeline` verification.
+        release_tx.send(()).unwrap();
+        let returned_resp = rp.promise.await.unwrap();
+
+        // Call via the pipelined cap again AND via the returned cap; both must cross the membrane
+        // and must not fail with a `PostReturnPipeline` mismatch.
+        let mut req2 = pipelined_cap.foo_request();
+        req2.get().set_i(2);
+        req2.get().set_j(false);
+        let resp2 = req2.send().promise.await.unwrap();
+        assert_eq!(resp2.get().unwrap().get_x().unwrap(), "in:inside:2:false");
+
+        let returned_cap = returned_resp
+            .get()
+            .unwrap()
+            .get_out_box()
+            .unwrap()
+            .get_cap()
+            .unwrap();
+        let mut req3 = returned_cap.foo_request();
+        req3.get().set_i(3);
+        req3.get().set_j(true);
+        let resp3 = req3.send().promise.await.unwrap();
+        assert_eq!(resp3.get().unwrap().get_x().unwrap(), "in:inside:3:true");
+
+        assert_eq!(calls.get(), 3);
+        assert!(inbound.get() >= 4);
+    });
+}
+
+#[test]
+fn client_side_remote_membrane_calls_and_roundtrip() {
+    let mut pool = LocalPool::new();
+    let spawner = pool.spawner();
+    let inside_calls = Rc::new(Cell::new(0));
+    let outside_calls = Rc::new(Cell::new(0));
+
+    // Membrane wraps the REMOTE client (`rpc::Client`), not the local server!
+    let remote_raw = make_remote(
+        &spawner,
+        TaggedInterface::new_client("remote-inside", inside_calls.clone()),
+    );
+    let remote_holder = make_remote(
+        &spawner,
+        new_client::<test_more_stuff::Client, _>(HolderServer::new()),
+    );
+
+    let (policy, inbound, outbound) = TestPolicy::new(false);
+    let m = Membrane::new(policy);
+    let wrapped_raw = m.wrap(remote_raw);
+    let wrapped_holder = m.wrap(remote_holder);
+    let outside = TaggedInterface::new_client("local-outside", outside_calls.clone());
+
+    pool.run_until(async move {
+        // 1. Inbound call to remote capability inside client-side membrane.
+        let mut req = wrapped_raw.foo_request();
+        req.get().set_i(10);
+        req.get().set_j(true);
+        let resp = req.send().promise.await.unwrap();
+        assert_eq!(
+            resp.get().unwrap().get_x().unwrap(),
+            "in:remote-inside:10:true"
+        );
+        assert_eq!(inside_calls.get(), 1);
+        assert_eq!(inbound.get(), 1);
+
+        // 2. Pass local outside cap into remote holder; remote callback crosses outbound membrane.
+        let mut call_req = wrapped_holder.call_foo_request();
+        call_req.get().set_cap(outside.clone());
+        let resp = call_req.send().promise.await.unwrap();
+        assert_eq!(
+            resp.get().unwrap().get_s().unwrap(),
+            "out:local-outside:123:true"
+        );
+        assert_eq!(outside_calls.get(), 1);
+        assert_eq!(outbound.get(), 1);
+
+        // 3. Round-trip local outside cap through remote holder -> unwraps on return.
+        let mut hold_req = wrapped_holder.hold_request();
+        hold_req.get().set_cap(outside);
+        hold_req.send().promise.await.unwrap();
+
+        let returned = wrapped_holder
+            .get_held_request()
+            .send()
+            .promise
+            .await
+            .unwrap()
+            .get()
+            .unwrap()
+            .get_cap()
+            .unwrap();
+
+        let inbound_before = inbound.get();
+        let outbound_before = outbound.get();
+        let mut req2 = returned.foo_request();
+        req2.get().set_i(55);
+        req2.get().set_j(false);
+        let resp2 = req2.send().promise.await.unwrap();
+        assert_eq!(
+            resp2.get().unwrap().get_x().unwrap(),
+            "local-outside:55:false"
+        );
+        assert_eq!(outside_calls.get(), 2);
+        assert_eq!(inbound.get(), inbound_before);
+        assert_eq!(outbound.get(), outbound_before);
+    });
+}
+
+#[test]
+fn client_side_remote_should_resolve_before_redirecting_and_errors() {
+    let mut pool = LocalPool::new();
+    let spawner = pool.spawner();
+    let outside_calls = Rc::new(Cell::new(0));
+    let inside_calls = Rc::new(Cell::new(0));
+
+    let remote_holder = make_remote(
+        &spawner,
+        new_client::<test_more_stuff::Client, _>(HolderServer::new()),
+    );
+
+    let (policy, _inbound, outbound) = TestPolicy::new(true); // resolve_before_redirect = true
+    let m = Membrane::new(policy);
+    let wrapped_holder = m.wrap(remote_holder);
+    let outside = TaggedInterface::new_client("outside", outside_calls.clone());
+
+    pool.run_until(async move {
+        // Hold `outside` on the remote server.
+        let mut hold_req = wrapped_holder.hold_request();
+        hold_req.get().set_cap(outside);
+        hold_req.send().promise.await.unwrap();
+
+        // Pipeline BOTH a redirected method (`foo`) and a policy-rejected method (`bar`)
+        // on the remote `MembranePipeline` promise BEFORE `get_held` resolves.
+        let held_promise = wrapped_holder.get_held_request().send();
+        let pipelined_cap = held_promise.pipeline.get_cap();
+
+        let mut foo_req = pipelined_cap.foo_request();
+        foo_req.get().set_i(33);
+        foo_req.get().set_j(true);
+        let foo_fut = foo_req.send().promise;
+
+        let bar_fut = pipelined_cap.bar_request().send().promise;
+
+        let foo_resp = foo_fut.await.unwrap();
+        assert_eq!(foo_resp.get().unwrap().get_x().unwrap(), "outside:33:true");
+        // `bar` must also succeed because the promise resolved outside the membrane!
+        bar_fut.await.unwrap();
+        assert_eq!(outside_calls.get(), 2);
+        assert_eq!(outbound.get(), 0);
+
+        // Conversely, on an unresolved promise that resolves to an INTERNAL capability,
+        // `bar` must still be rejected once resolved.
+        let (tx, rx) = oneshot::channel::<test_interface::Client>();
+        let internal_promise: test_interface::Client =
+            new_future_client(async move { Ok(rx.await.unwrap()) });
+        let wrapped_internal = m.wrap(internal_promise);
+        let bar_internal_fut = wrapped_internal.bar_request().send().promise;
+        tx.send(TaggedInterface::new_client("inside", inside_calls.clone()))
+            .ok()
+            .unwrap();
+        let err = bar_internal_fut.await.err().unwrap();
+        assert!(err.to_string().contains("bar blocked inbound"));
+        assert_eq!(inside_calls.get(), 0);
+    });
+}
+
+#[test]
+fn redirect_server_copies_typed_capabilities_using_membrane() {
+    struct RedirectMoreStuff {
+        target: test_more_stuff::Client,
+        membrane: Membrane,
+    }
+
+    impl test_call_order::Server for RedirectMoreStuff {}
+
+    impl test_more_stuff::Server for RedirectMoreStuff {
+        async fn call_foo(
+            self: Rc<Self>,
+            params: test_more_stuff::CallFooParams,
+            mut results: test_more_stuff::CallFooResults,
+        ) -> Result<(), Error> {
+            let mut req = self.target.call_foo_request();
+            // Copy typed `CallFooParams::Reader` into the membrane using `self.membrane`!
+            self.membrane
+                .copy_into_membrane(params.get()?, req.hook.get())?;
+            let resp = req.send().promise.await?;
+            let s = resp.get()?.get_s()?.to_str()?;
+            results.get().set_s(format!("redir:{s}"));
+            Ok(())
+        }
+
+        async fn get_held(
+            self: Rc<Self>,
+            _params: test_more_stuff::GetHeldParams,
+            mut results: test_more_stuff::GetHeldResults,
+        ) -> Result<(), Error> {
+            let resp = self.target.get_held_request().send().promise.await?;
+            // Copy typed `GetHeldResults::Reader` out of the membrane!
+            self.membrane
+                .copy_out_of_membrane(resp.get()?, results.hook.get()?)?;
+            Ok(())
+        }
+    }
+
+    struct RedirectMoreStuffPolicy {
+        outbound_count: Rc<Cell<u32>>,
+        inbound_foo_count: Rc<Cell<u32>>,
+    }
+
+    impl MembranePolicy for RedirectMoreStuffPolicy {
+        fn inbound_call(
+            &self,
+            interface_id: u64,
+            method_id: u16,
+            target: Client,
+            membrane: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            // Redirect `TestMoreStuff::callFoo` (0) and `getHeld` (5), passing `membrane.clone()`.
+            if interface_id == test_more_stuff::Client::TYPE_ID
+                && (method_id == 0 || method_id == 5)
+            {
+                let redir: test_more_stuff::Client = new_client(RedirectMoreStuff {
+                    target: target.cast_to(),
+                    membrane: membrane.clone(),
+                });
+                return Ok(Some(redir.cast_to()));
+            }
+            if interface_id == test_interface::Client::TYPE_ID && method_id == 0 {
+                self.inbound_foo_count.set(self.inbound_foo_count.get() + 1);
+                let redir: test_interface::Client = new_client(RedirectInterface {
+                    prefix: "in".into(),
+                    target: target.cast_to(),
+                });
+                return Ok(Some(redir.cast_to()));
+            }
+            Ok(None)
+        }
+
+        fn outbound_call(
+            &self,
+            interface_id: u64,
+            method_id: u16,
+            target: Client,
+            _membrane: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            if interface_id == test_interface::Client::TYPE_ID && method_id == 0 {
+                self.outbound_count.set(self.outbound_count.get() + 1);
+                let redir: test_interface::Client = new_client(RedirectInterface {
+                    prefix: "out".into(),
+                    target: target.cast_to(),
+                });
+                return Ok(Some(redir.cast_to()));
+            }
+            Ok(None)
+        }
+    }
+
+    let mut pool = LocalPool::new();
+    let calls = Rc::new(Cell::new(0));
+    let outbound_count = Rc::new(Cell::new(0));
+    let inbound_foo_count = Rc::new(Cell::new(0));
+
+    let holder = Rc::new(HolderServer::new());
+    *holder.held.borrow_mut() = Some(TaggedInterface::new_client("inner-held", calls.clone()));
+    let holder_client: test_more_stuff::Client = capnp_rpc::new_client_from_rc(holder);
+
+    let m = Membrane::new(RedirectMoreStuffPolicy {
+        outbound_count: outbound_count.clone(),
+        inbound_foo_count: inbound_foo_count.clone(),
+    });
+    let wrapped_holder = m.wrap(holder_client);
+    let outside = TaggedInterface::new_client("outside", calls.clone());
+
+    pool.run_until(async move {
+        // Redirected `call_foo` copies `outside` into the membrane -> holder's call crosses outbound.
+        let mut req = wrapped_holder.call_foo_request();
+        req.get().set_cap(outside);
+        let resp = req.send().promise.await.unwrap();
+        assert_eq!(
+            resp.get().unwrap().get_s().unwrap(),
+            "redir:out:outside:123:true"
+        );
+        assert_eq!(outbound_count.get(), 1);
+
+        // Redirected `get_held` copies internal cap out of the membrane -> wrapped in inbound membrane.
+        let held = wrapped_holder
+            .get_held_request()
+            .send()
+            .promise
+            .await
+            .unwrap()
+            .get()
+            .unwrap()
+            .get_cap()
+            .unwrap();
+        let mut req2 = held.foo_request();
+        req2.get().set_i(4);
+        req2.get().set_j(false);
+        let resp2 = req2.send().promise.await.unwrap();
+        assert_eq!(
+            resp2.get().unwrap().get_x().unwrap(),
+            "in:inner-held:4:false"
+        );
+        assert_eq!(inbound_foo_count.get(), 1);
+    });
+}
+
+#[test]
+fn nested_membranes_preserve_order_and_roundtrip() {
+    struct PrefixPolicy {
+        in_prefix: &'static str,
+        out_prefix: &'static str,
+    }
+
+    impl MembranePolicy for PrefixPolicy {
+        fn inbound_call(
+            &self,
+            interface_id: u64,
+            method_id: u16,
+            target: Client,
+            _membrane: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            if interface_id == test_interface::Client::TYPE_ID && method_id == 0 {
+                let redir: test_interface::Client = new_client(RedirectInterface {
+                    prefix: self.in_prefix.into(),
+                    target: target.cast_to(),
+                });
+                return Ok(Some(redir.cast_to()));
+            }
+            Ok(None)
+        }
+
+        fn outbound_call(
+            &self,
+            interface_id: u64,
+            method_id: u16,
+            target: Client,
+            _membrane: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            if interface_id == test_interface::Client::TYPE_ID && method_id == 0 {
+                let redir: test_interface::Client = new_client(RedirectInterface {
+                    prefix: self.out_prefix.into(),
+                    target: target.cast_to(),
+                });
+                return Ok(Some(redir.cast_to()));
+            }
+            Ok(None)
+        }
+    }
+
+    let mut pool = LocalPool::new();
+    let spawner = pool.spawner();
+    let calls = Rc::new(Cell::new(0));
+
+    let m_inner = Membrane::new(PrefixPolicy {
+        in_prefix: "in1",
+        out_prefix: "out1",
+    });
+    let m_outer = Membrane::new(PrefixPolicy {
+        in_prefix: "in2",
+        out_prefix: "out2",
+    });
+
+    // Nested wrapping on a server exposed over RPC (exercises nested MembraneParams / MembraneResults)
+    // AND nested wrapping on a local client (exercises nested MembraneRequest / MembraneResponse).
+    let holder_local: test_more_stuff::Client = new_client(HolderServer::new());
+    let nested_local = m_outer.wrap(m_inner.wrap(holder_local));
+
+    let holder_rpc: test_more_stuff::Client = new_client(HolderServer::new());
+    let nested_remote = make_remote(&spawner, m_outer.wrap(m_inner.wrap(holder_rpc)));
+
+    let outside = TaggedInterface::new_client("outside", calls.clone());
+
+    pool.run_until(async move {
+        for holder in [nested_local, nested_remote] {
+            // Crossing in -> out: holder calls `outside` through m_inner (out1) then m_outer (out2).
+            let mut req = holder.call_foo_request();
+            req.get().set_cap(outside.clone());
+            let resp = req.send().promise.await.unwrap();
+            assert_eq!(
+                resp.get().unwrap().get_s().unwrap(),
+                "out1:out2:outside:123:true"
+            );
+
+            // Round-trip `outside` into both membranes and back out -> both unwrap cleanly!
+            let mut hold_req = holder.hold_request();
+            hold_req.get().set_cap(outside.clone());
+            hold_req.send().promise.await.unwrap();
+
+            let returned = holder
+                .get_held_request()
+                .send()
+                .promise
+                .await
+                .unwrap()
+                .get()
+                .unwrap()
+                .get_cap()
+                .unwrap();
+            let mut req2 = returned.foo_request();
+            req2.get().set_i(7);
+            req2.get().set_j(false);
+            let resp2 = req2.send().promise.await.unwrap();
+            assert_eq!(resp2.get().unwrap().get_x().unwrap(), "outside:7:false");
+        }
+
+        // Also test `set_pipeline()` through nested membranes.
+        let raw = TaggedInterface::new_client("deep", calls.clone());
+        let (release_tx, release_rx) = oneshot::channel();
+        let pipeline_server: test_pipeline::Client = new_client(SetPipelineServer {
+            cap: raw,
+            release_rx: RefCell::new(Some(release_rx)),
+        });
+        let remote_nested_pipeline =
+            make_remote(&spawner, m_outer.wrap(m_inner.wrap(pipeline_server)));
+        let rp = remote_nested_pipeline
+            .get_cap_pipeline_only_request()
+            .send();
+        let pcap = rp.pipeline.get_out_box().get_cap();
+        let mut req = pcap.foo_request();
+        req.get().set_i(5);
+        req.get().set_j(true);
+        let resp = req.send().promise.await.unwrap();
+        assert_eq!(resp.get().unwrap().get_x().unwrap(), "in2:in1:deep:5:true");
+        release_tx.send(()).unwrap();
+        rp.promise.await.unwrap();
+    });
+}
+
+#[test]
+fn revoke_drops_idle_inner_capabilities_and_cancels_in_flight() {
+    struct DropTracker {
+        dropped: Rc<Cell<bool>>,
+    }
+    impl Drop for DropTracker {
+        fn drop(&mut self) {
+            self.dropped.set(true);
+        }
+    }
+    impl test_interface::Server for DropTracker {}
+
+    let mut pool = LocalPool::new();
+    let dropped_idle = Rc::new(Cell::new(false));
+    let dropped_other = Rc::new(Cell::new(false));
+
+    let idle_cap: test_interface::Client = new_client(DropTracker {
+        dropped: dropped_idle.clone(),
+    });
+    let other_cap: test_interface::Client = new_client(DropTracker {
+        dropped: dropped_other.clone(),
+    });
+    let holder: test_more_stuff::Client = new_client(HolderServer::new());
+
+    let (policy, _, _) = TestPolicy::new(false);
+    let m = Membrane::new(policy);
+
+    let wrapped_idle = m.wrap(idle_cap);
+    let wrapped_other = m.reverse_wrap(other_cap);
+    let wrapped_holder = m.wrap(holder);
+
+    pool.run_until(async move {
+        let mut req = wrapped_holder.never_return_request();
+        req.get()
+            .set_cap(TaggedInterface::new_client("x", Rc::new(Cell::new(0))));
+        let in_flight = req.send().promise;
+
+        assert!(!dropped_idle.get());
+        assert!(!dropped_other.get());
+
+        // Synchronous `Membrane::revoke` immediately drops BOTH idle wrapped capabilities
+        // (even though nobody calls them) AND cancels the in-flight call.
+        m.revoke(Error::failed("revoked now".into()));
+
+        assert!(dropped_idle.get());
+        assert!(dropped_other.get());
+
+        let err = in_flight.await.err().unwrap();
+        assert!(err.to_string().contains("revoked now"));
+
+        // Keep handles alive until after assertions to prove revocation dropped their inner caps.
+        drop(wrapped_idle);
+        drop(wrapped_other);
+    });
+}
+
+#[test]
+fn revoke_preserves_promise_already_resolved_to_outside() {
+    let mut pool = LocalPool::new();
+    let calls = Rc::new(Cell::new(0));
+    let (policy, _, _) = TestPolicy::new(false);
+    let m = Membrane::new(policy);
+
+    let outside = TaggedInterface::new_client("outside", calls.clone());
+    let outside_inside_view = m.reverse_wrap(outside);
+
+    // Promise inside membrane that resolves to `outside_inside_view` (so exiting membrane unwraps).
+    let (tx_out, rx_out) = oneshot::channel::<test_interface::Client>();
+    let promise_to_outside: test_interface::Client =
+        new_future_client(async move { Ok(rx_out.await.unwrap()) });
+    let wrapped_to_outside = m.wrap(promise_to_outside);
+
+    // Promise inside membrane that resolves to an internal capability.
+    let (tx_in, rx_in) = oneshot::channel::<test_interface::Client>();
+    let promise_to_inside: test_interface::Client =
+        new_future_client(async move { Ok(rx_in.await.unwrap()) });
+    let wrapped_to_inside = m.wrap(promise_to_inside);
+
+    pool.run_until(async move {
+        tx_out.send(outside_inside_view).ok().unwrap();
+        tx_in
+            .send(TaggedInterface::new_client("inside", calls.clone()))
+            .ok()
+            .unwrap();
+
+        wrapped_to_outside.client.when_resolved().await.unwrap();
+        wrapped_to_inside.client.when_resolved().await.unwrap();
+
+        assert!(wrapped_to_outside.as_client_hook().get_resolved().is_some());
+        assert!(wrapped_to_inside.as_client_hook().get_resolved().is_some());
+
+        // Now revoke the membrane!
+        m.revoke(Error::failed("gone".into()));
+
+        // `get_resolved()` must remain monotonic on both.
+        assert!(wrapped_to_outside.as_client_hook().get_resolved().is_some());
+        assert!(wrapped_to_inside.as_client_hook().get_resolved().is_some());
+
+        // Promise that already resolved outside the membrane MUST continue working.
+        let mut req = wrapped_to_outside.foo_request();
+        req.get().set_i(12);
+        req.get().set_j(true);
+        let resp = req.send().promise.await.unwrap();
+        assert_eq!(resp.get().unwrap().get_x().unwrap(), "outside:12:true");
+        assert_eq!(calls.get(), 1);
+
+        // Promise that resolved inside the membrane MUST fail with the revocation error.
+        let err = wrapped_to_inside
+            .foo_request()
+            .send()
+            .promise
+            .await
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("gone"));
+        assert_eq!(calls.get(), 1);
+    });
+}
+
+#[test]
+fn revoke_before_sending_prebuilt_request_prevents_dispatch() {
+    struct PassThroughPolicy;
+    impl MembranePolicy for PassThroughPolicy {
+        fn inbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            Ok(None)
+        }
+        fn outbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            Ok(None)
+        }
+    }
+
+    struct StreamCounter(Rc<Cell<u32>>);
+    impl test_streaming::Server for StreamCounter {
+        async fn do_stream_i(
+            self: Rc<Self>,
+            _params: test_streaming::DoStreamIParams,
+        ) -> Result<(), Error> {
+            self.0.set(self.0.get() + 1);
+            Ok(())
+        }
+    }
+
+    let mut pool = LocalPool::new();
+    let spawner = pool.spawner();
+    let calls = Rc::new(Cell::new(0));
+    let stream_calls = Rc::new(Cell::new(0));
+
+    let m = Membrane::new(PassThroughPolicy);
+    let wrapped_local = m.wrap(TaggedInterface::new_client("local", calls.clone()));
+    let wrapped_remote = m.wrap(make_remote(
+        &spawner,
+        TaggedInterface::new_client("remote", calls.clone()),
+    ));
+    let wrapped_stream = m.wrap(make_remote(
+        &spawner,
+        new_client::<test_streaming::Client, _>(StreamCounter(stream_calls.clone())),
+    ));
+
+    pool.run_until(async move {
+        // Build requests BEFORE revocation.
+        let mut req_local = wrapped_local.foo_request();
+        req_local.get().set_i(1);
+        let mut req_remote = wrapped_remote.foo_request();
+        req_remote.get().set_i(2);
+        let mut req_stream = wrapped_stream.do_stream_i_request();
+        req_stream.get().set_i(3);
+
+        m.revoke(Error::failed("revoked before send".into()));
+
+        let err1 = req_local.send().promise.await.err().unwrap();
+        assert!(err1.to_string().contains("revoked before send"));
+
+        let err2 = req_remote.send().promise.await.err().unwrap();
+        assert!(err2.to_string().contains("revoked before send"));
+
+        let err3 = req_stream.send().await.err().unwrap();
+        assert!(err3.to_string().contains("revoked before send"));
+
+        // Yield once so any accidentally sent remote messages would be processed.
+        futures::future::ready(()).await;
+        assert_eq!(calls.get(), 0);
+        assert_eq!(stream_calls.get(), 0);
+    });
+}
+
+#[test]
+fn custom_export_internal_wrapper_not_bypassed_by_cache() {
+    struct CustomExportPolicy;
+    impl MembranePolicy for CustomExportPolicy {
+        fn inbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            Ok(None)
+        }
+        fn outbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            Ok(None)
+        }
+        fn export_internal(&self, internal: Client, membrane: &Membrane) -> Client {
+            let base = membrane.default_export_internal(internal);
+            let wrapped: test_interface::Client = new_client(RedirectInterface {
+                prefix: "custom".into(),
+                target: base.cast_to(),
+            });
+            wrapped.cast_to()
+        }
+    }
+
+    let mut pool = LocalPool::new();
+    let calls = Rc::new(Cell::new(0));
+    let raw = TaggedInterface::new_client("inner", calls.clone());
+    let m = Membrane::new(CustomExportPolicy);
+
+    let w1 = m.wrap(raw.clone());
+    let w2 = m.wrap(raw);
+
+    pool.run_until(async move {
+        let mut r1 = w1.foo_request();
+        r1.get().set_i(1);
+        r1.get().set_j(true);
+        assert_eq!(
+            r1.send()
+                .promise
+                .await
+                .unwrap()
+                .get()
+                .unwrap()
+                .get_x()
+                .unwrap(),
+            "custom:inner:1:true"
+        );
+
+        // Second wrap of the same capability must NOT bypass the custom wrapper!
+        let mut r2 = w2.foo_request();
+        r2.get().set_i(2);
+        r2.get().set_j(false);
+        assert_eq!(
+            r2.send()
+                .promise
+                .await
+                .unwrap()
+                .get()
+                .unwrap()
+                .get_x()
+                .unwrap(),
+            "custom:inner:2:false"
+        );
+        assert_eq!(calls.get(), 2);
+
+        // Revoking the membrane must still revoke the underlying `default_export_internal` hooks.
+        m.revoke(Error::failed("custom revoked".into()));
+        let err = w2.foo_request().send().promise.await.err().unwrap();
+        assert!(err.to_string().contains("custom revoked"));
+    });
+}
+
+#[test]
+fn lazy_cap_table_wrapping_skips_unread_capabilities() {
+    struct CountingExportPolicy {
+        exports: Rc<Cell<u32>>,
+    }
+    impl MembranePolicy for CountingExportPolicy {
+        fn inbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            Ok(None)
+        }
+        fn outbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            Ok(None)
+        }
+        fn export_internal(&self, internal: Client, membrane: &Membrane) -> Client {
+            self.exports.set(self.exports.get() + 1);
+            membrane.default_export_internal(internal)
+        }
+    }
+
+    let mut pool = LocalPool::new();
+    let exports = Rc::new(Cell::new(0));
+    let m = Membrane::new(CountingExportPolicy {
+        exports: exports.clone(),
+    });
+
+    let holder = Rc::new(HolderServer::new());
+    *holder.held.borrow_mut() = Some(TaggedInterface::new_client("held", Rc::new(Cell::new(0))));
+    let wrapped_holder = m.wrap(capnp_rpc::new_client_from_rc::<test_more_stuff::Client, _>(
+        holder,
+    ));
+    assert_eq!(exports.get(), 1); // wrapping `holder` itself
+
+    pool.run_until(async move {
+        let resp = wrapped_holder
+            .get_held_request()
+            .send()
+            .promise
+            .await
+            .unwrap();
+        // Calling `resp.get()` without reading the capability field must NOT invoke `export_internal`.
+        let reader = resp.get().unwrap();
+        assert_eq!(exports.get(), 1);
+
+        // Now actually reading the capability triggers `export_internal` lazily.
+        let _cap = reader.get_cap().unwrap();
+        assert_eq!(exports.get(), 2);
+    });
+}
+
+#[test]
+fn reentrant_revoke_during_call_and_drop_does_not_panic() {
+    struct SelfRevokingServer {
+        membrane: RefCell<Option<Membrane>>,
+    }
+    impl Drop for SelfRevokingServer {
+        fn drop(&mut self) {
+            if let Some(m) = self.membrane.borrow_mut().take() {
+                m.revoke(Error::failed("reentrant drop revoke".into()));
+            }
+        }
+    }
+    impl test_interface::Server for SelfRevokingServer {
+        async fn foo(
+            self: Rc<Self>,
+            _params: test_interface::FooParams,
+            mut results: test_interface::FooResults,
+        ) -> Result<(), Error> {
+            if let Some(m) = self.membrane.borrow().as_ref() {
+                m.revoke(Error::failed("revoked inside call".into()));
+            }
+            results.get().set_x("never");
+            Ok(())
+        }
+    }
+
+    struct PassThroughPolicy;
+    impl MembranePolicy for PassThroughPolicy {
+        fn inbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            Ok(None)
+        }
+        fn outbound_call(
+            &self,
+            _: u64,
+            _: u16,
+            _: Client,
+            _: &Membrane,
+        ) -> capnp::Result<Option<Client>> {
+            Ok(None)
+        }
+    }
+
+    let mut pool = LocalPool::new();
+    let m = Membrane::new(PassThroughPolicy);
+    let server = Rc::new(SelfRevokingServer {
+        membrane: RefCell::new(Some(m.clone())),
+    });
+    let wrapped: test_interface::Client = m.wrap(capnp_rpc::new_client_from_rc(server));
+
+    pool.run_until(async move {
+        let err = wrapped.foo_request().send().promise.await.err().unwrap();
+        assert!(err.to_string().contains("revoked inside call"));
+    });
+}
+
+#[test]
+fn on_revoked_promise_sweeps_idle_wrappers_and_reentrant_drop() {
+    struct ReentrantDropServer {
+        dropped: Rc<Cell<bool>>,
+        membrane: RefCell<Option<Membrane>>,
+        other_handle: RefCell<Option<test_interface::Client>>,
+    }
+    impl Drop for ReentrantDropServer {
+        fn drop(&mut self) {
+            self.dropped.set(true);
+            // Re-entrantly invoke `revoke()` and build a call on a sibling wrapped cap while
+            // `revoke_all()` is dropping inner capabilities.
+            if let Some(m) = self.membrane.borrow_mut().take() {
+                m.revoke(Error::failed("nested drop revoke".into()));
+            }
+            if let Some(h) = self.other_handle.borrow_mut().take() {
+                let _ = h.foo_request();
+            }
+        }
+    }
+    impl test_interface::Server for ReentrantDropServer {}
+
+    let mut pool = LocalPool::new();
+    let (policy, revoke_tx, _, _) = TestPolicy::with_revoker(false);
+    let m = Membrane::new(policy);
+
+    let dropped = Rc::new(Cell::new(false));
+    let other_cap = m.wrap(TaggedInterface::new_client("other", Rc::new(Cell::new(0))));
+    let idle_server = Rc::new(ReentrantDropServer {
+        dropped: dropped.clone(),
+        membrane: RefCell::new(Some(m.clone())),
+        other_handle: RefCell::new(Some(other_cap)),
+    });
+    let wrapped_idle: test_interface::Client = m.wrap(capnp_rpc::new_client_from_rc(idle_server));
+    let wrapped_holder: test_more_stuff::Client = m.wrap(new_client(HolderServer::new()));
+
+    pool.run_until(async move {
+        let mut req = wrapped_holder.never_return_request();
+        req.get()
+            .set_cap(TaggedInterface::new_client("x", Rc::new(Cell::new(0))));
+        let in_flight = req.send().promise;
+
+        assert!(!dropped.get());
+        revoke_tx
+            .send(Error::failed("async revoked".into()))
+            .unwrap();
+
+        let err = in_flight.await.err().unwrap();
+        assert!(err.to_string().contains("async revoked"));
+        // Even though `wrapped_idle` was never called, `on_revoked()` swept `all_clients` and
+        // dropped its inner server without panicking on re-entrancy.
+        assert!(dropped.get());
+        drop(wrapped_idle);
+    });
+}
+
+#[test]
+fn wrap_pipeline_and_reverse_wrap_pipeline() {
+    let mut pool = LocalPool::new();
+    let calls = Rc::new(Cell::new(0));
+    let holder = Rc::new(HolderServer::new());
+    *holder.held.borrow_mut() = Some(TaggedInterface::new_client("inside", calls.clone()));
+    let holder_client: test_more_stuff::Client = capnp_rpc::new_client_from_rc(holder);
+
+    let (policy, inbound, _) = TestPolicy::new(false);
+    let m = Membrane::new(policy);
+
+    pool.run_until(async move {
+        // Send an un-membraned request and wrap its typeless pipeline with `wrap_pipeline`.
+        let raw_rp = holder_client.get_held_request().hook.send();
+        let wrapped_pipeline = m.wrap_pipeline(raw_rp.pipeline);
+        let typed_pipeline = test_more_stuff::get_held_results::Pipeline::new(wrapped_pipeline);
+        let pipelined_cap = typed_pipeline.get_cap();
+
+        let mut req = pipelined_cap.foo_request();
+        req.get().set_i(6);
+        req.get().set_j(true);
+        let resp = req.send().promise.await.unwrap();
+        assert_eq!(resp.get().unwrap().get_x().unwrap(), "in:inside:6:true");
+        assert_eq!(calls.get(), 1);
+        assert_eq!(inbound.get(), 1);
+
+        // Reverse-wrapping an already forward-wrapped pipeline unwraps the pipelined cap!
+        let raw_rp2 = holder_client.get_held_request().hook.send();
+        let roundtrip_pipeline = m.reverse_wrap_pipeline(m.wrap_pipeline(raw_rp2.pipeline));
+        let typed_rt = test_more_stuff::get_held_results::Pipeline::new(roundtrip_pipeline);
+        let rt_cap = typed_rt.get_cap();
+        let mut req2 = rt_cap.foo_request();
+        req2.get().set_i(7);
+        req2.get().set_j(false);
+        let resp2 = req2.send().promise.await.unwrap();
+        assert_eq!(resp2.get().unwrap().get_x().unwrap(), "inside:7:false");
+        assert_eq!(calls.get(), 2);
+        assert_eq!(inbound.get(), 1);
     });
 }

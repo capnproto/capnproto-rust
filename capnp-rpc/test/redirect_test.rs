@@ -251,7 +251,7 @@ fn embargo_reflected_redirected_return() {
             .init_promised_answer()
             .set_question_id(10);
         let mut payload = call.init_params();
-        let mut raw_cap_table = Vec::new();
+        let mut raw_cap_table = capnp::private::layout::CapTable::new();
         {
             use capnp::traits::ImbueMut;
             let mut content = payload.reborrow().get_content();
@@ -530,7 +530,7 @@ fn finish_preserves_pending_loopback() {
             .init_promised_answer()
             .set_question_id(0);
         let mut payload = call.init_params();
-        let mut caps = Vec::new();
+        let mut caps = capnp::private::layout::CapTable::new();
         let mut content = payload.reborrow().get_content();
         content.imbue_mut(&mut caps);
         content

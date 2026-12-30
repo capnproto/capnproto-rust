@@ -2893,8 +2893,10 @@ impl ResultsDone {
                         let (_promise, m) = message.send();
                         // With no caps in the results, the pipeline is irrelevant.
                         context.cleanup_answer_table(exports, cap_table.is_empty());
-                        let hook =
-                            Box::new(Self::rpc(m.clone(), targets)) as Box<dyn ResultsDoneHook>;
+                        let hook = Box::new(Self::rpc(
+                            m.clone(),
+                            ::capnp::private::layout::CapTable::from_vec(targets),
+                        )) as Box<dyn ResultsDoneHook>;
                         if early_pipeline {
                             let mut answers = connection_state.answers.borrow_mut();
                             if let Some(answer) = answers.slots.get_mut(&answer_id) {
@@ -2918,10 +2920,13 @@ impl ResultsDone {
                                 .complete(Box::new(broken::Pipeline::new(error.clone())));
                             return Err(error);
                         }
-                        let cap_table = cap_table
-                            .into_iter()
-                            .map(|cap| cap.map(|cap| Client::reflected(connection_state, cap)))
-                            .collect();
+                        let cap_table = ::capnp::private::layout::CapTable::from_vec(
+                            cap_table
+                                .into_vec()
+                                .into_iter()
+                                .map(|cap| cap.map(|cap| Client::reflected(connection_state, cap)))
+                                .collect(),
+                        );
                         let hook = Box::new(Self::redirected(results_done, cap_table))
                             as Box<dyn ResultsDoneHook>;
                         pipeline_sender
@@ -4447,7 +4452,7 @@ mod disconnect_tests {
     fn single_cap_result(cap: Box<dyn ClientHook>) -> Box<dyn ResultsDoneHook> {
         use capnp::traits::ImbueMut;
         let mut message = capnp::message::Builder::new_default();
-        let mut caps = Vec::new();
+        let mut caps = ::capnp::private::layout::CapTable::new();
         let mut root = message.init_root::<any_pointer::Builder>();
         root.imbue_mut(&mut caps);
         root.set_as_capability(cap);
