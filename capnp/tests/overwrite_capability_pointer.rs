@@ -3,6 +3,7 @@
 use capnp::capability::{Promise, Request};
 use capnp::message::Builder;
 use capnp::private::capability::{ClientHook, ParamsHook, ResultsHook};
+use capnp::private::layout::CapTable;
 use capnp::traits::ImbueMut;
 use capnp::{any_pointer, any_pointer_list, text};
 use std::rc::Rc;
@@ -59,7 +60,7 @@ impl ClientHook for DummyHook {
 #[test]
 fn clear_capability_pointer() {
     let mut message = Builder::new_default();
-    let mut caps = Vec::new();
+    let mut caps = CapTable::new();
     let mut root: any_pointer::Builder = message.init_root();
     root.imbue_mut(&mut caps);
     let (hook, alive) = DummyHook::create();
@@ -79,7 +80,7 @@ fn clear_capability_pointer() {
 #[test]
 fn overwrite_capability_pointer_with_text() {
     let mut message = Builder::new_default();
-    let mut caps = Vec::new();
+    let mut caps = CapTable::new();
     let mut root: any_pointer::Builder = message.init_root();
     root.imbue_mut(&mut caps);
     let (hook, alive) = DummyHook::create();
@@ -94,7 +95,7 @@ fn overwrite_capability_pointer_with_text() {
 #[test]
 fn overwrite_capability_pointer_with_capability() {
     let mut message = Builder::new_default();
-    let mut caps = Vec::new();
+    let mut caps = CapTable::new();
     let mut root: any_pointer::Builder = message.init_root();
     root.imbue_mut(&mut caps);
     let (hook1, alive1) = DummyHook::create();
@@ -114,7 +115,7 @@ fn overwrite_capability_pointer_with_capability() {
 #[test]
 fn overwrite_text_pointer_with_capability() {
     let mut message = Builder::new_default();
-    let mut caps = Vec::new();
+    let mut caps = CapTable::new();
     {
         let mut root: any_pointer::Builder = message.init_root();
         root.imbue_mut(&mut caps);
@@ -133,7 +134,7 @@ fn overwrite_text_pointer_with_capability() {
 #[test]
 fn clear_pointer_to_list_of_capabilities() {
     let mut message = Builder::new_default();
-    let mut caps = Vec::new();
+    let mut caps = CapTable::new();
     let mut root: any_pointer::Builder = message.init_root();
     root.imbue_mut(&mut caps);
     let (hook0, alive0) = DummyHook::create();
@@ -159,7 +160,7 @@ fn overwrite_capability_pointer_with_null_from_message() {
     assert!(null.is_null());
 
     let mut message = Builder::new_default();
-    let mut caps = Vec::new();
+    let mut caps = CapTable::new();
     let mut root: any_pointer::Builder = message.init_root();
     root.imbue_mut(&mut caps);
     let (hook, alive) = DummyHook::create();

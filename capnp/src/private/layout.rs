@@ -2956,7 +2956,88 @@ fn zero_pointer() -> *const WirePointer {
 static NULL_ARENA: NullArena = NullArena;
 
 #[cfg(feature = "alloc")]
-pub type CapTable = alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>>;
+pub trait CapTableTransform {
+    fn on_extract(
+        &self,
+        cap: alloc::boxed::Box<dyn ClientHook>,
+    ) -> alloc::boxed::Box<dyn ClientHook>;
+
+    fn on_inject(
+        &self,
+        cap: alloc::boxed::Box<dyn ClientHook>,
+    ) -> alloc::boxed::Box<dyn ClientHook>;
+}
+
+#[cfg(feature = "alloc")]
+#[derive(Default)]
+pub struct CapTable {
+    caps: alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>>,
+    transforms: alloc::vec::Vec<alloc::rc::Rc<dyn CapTableTransform>>,
+}
+
+#[cfg(feature = "alloc")]
+impl CapTable {
+    pub const fn new() -> Self {
+        Self {
+            caps: alloc::vec::Vec::new(),
+            transforms: alloc::vec::Vec::new(),
+        }
+    }
+
+    pub fn from_vec(caps: alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>>) -> Self {
+        Self {
+            caps,
+            transforms: alloc::vec::Vec::new(),
+        }
+    }
+
+    pub fn into_vec(self) -> alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>> {
+        self.caps
+    }
+
+    pub fn with_transform(&self, transform: alloc::rc::Rc<dyn CapTableTransform>) -> Self {
+        let caps = self
+            .caps
+            .iter()
+            .map(|c| c.as_ref().map(|hook| hook.add_ref()))
+            .collect();
+        let mut transforms = alloc::vec::Vec::with_capacity(self.transforms.len() + 1);
+        transforms.extend(self.transforms.iter().cloned());
+        transforms.push(transform);
+        Self { caps, transforms }
+    }
+
+    pub fn push_transform(&mut self, transform: alloc::rc::Rc<dyn CapTableTransform>) {
+        self.transforms.push(transform);
+    }
+
+    pub fn pop_transform(&mut self) {
+        self.transforms.pop();
+    }
+}
+
+#[cfg(feature = "alloc")]
+impl From<alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>>> for CapTable {
+    fn from(caps: alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>>) -> Self {
+        Self::from_vec(caps)
+    }
+}
+
+#[cfg(feature = "alloc")]
+impl core::ops::Deref for CapTable {
+    type Target = alloc::vec::Vec<Option<alloc::boxed::Box<dyn ClientHook>>>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.caps
+    }
+}
+
+#[cfg(feature = "alloc")]
+impl core::ops::DerefMut for CapTable {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.caps
+    }
+}
 
 #[cfg(not(feature = "alloc"))]
 pub struct CapTable;
@@ -2970,29 +3051,40 @@ const EMPTY_CAP_TABLE: &CapTable = &CapTable;
 
 #[cfg(feature = "alloc")]
 fn extract_cap(cap_table: &CapTable, index: usize) -> Option<alloc::boxed::Box<dyn ClientHook>> {
-    cap_table
+    let mut cap = cap_table
+        .caps
         .get(index)
         .and_then(Option::as_ref)
-        .map(|hook| hook.add_ref())
+        .map(|hook| hook.add_ref())?;
+    for transform in &cap_table.transforms {
+        cap = transform.on_extract(cap);
+    }
+    Some(cap)
 }
 
 #[cfg(feature = "alloc")]
-fn inject_cap(cap_table: Option<&mut CapTable>, cap: alloc::boxed::Box<dyn ClientHook>) -> usize {
+fn inject_cap(
+    cap_table: Option<&mut CapTable>,
+    mut cap: alloc::boxed::Box<dyn ClientHook>,
+) -> usize {
     let Some(cap_table) = cap_table else {
         panic!(
             "Called inject_cap() on a null capability table. You need \
              to call imbue_mut() on this message before adding capabilities."
         );
     };
-    cap_table.push(Some(cap));
-    cap_table.len() - 1
+    for transform in cap_table.transforms.iter().rev() {
+        cap = transform.on_inject(cap);
+    }
+    cap_table.caps.push(Some(cap));
+    cap_table.caps.len() - 1
 }
 
 /// Releases the capability at `index`, leaving its slot empty so that the indices of
 /// the other capabilities in the table stay valid.
 #[cfg(feature = "alloc")]
 fn drop_cap(cap_table: Option<&mut CapTable>, index: usize) {
-    if let Some(slot) = cap_table.and_then(|table| table.get_mut(index)) {
+    if let Some(slot) = cap_table.and_then(|table| table.caps.get_mut(index)) {
         *slot = None;
     }
 }
@@ -3063,6 +3155,11 @@ impl<'a> PointerReader<'a> {
 
     pub fn imbue(&mut self, cap_table: &'a CapTable) {
         self.cap_table = cap_table;
+    }
+
+    #[cfg(feature = "alloc")]
+    pub fn get_cap_table(&self) -> &'a CapTable {
+        self.cap_table
     }
 
     #[inline]
@@ -3206,6 +3303,11 @@ impl<'a> PointerBuilder<'a> {
 
     pub fn imbue(&mut self, cap_table: &'a mut CapTable) {
         self.cap_table = Some(cap_table);
+    }
+
+    #[cfg(feature = "alloc")]
+    pub fn get_cap_table_mut(&mut self) -> Option<&mut CapTable> {
+        self.cap_table.as_deref_mut()
     }
 
     #[inline]
